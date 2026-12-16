@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html>
+<head>
+	
+	<script async src="https://www.googletagmanager.com/gtag/js?id=G-DD997656SV"></script>
+	<script>
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		gtag('js', new Date());
+
+		gtag('config', 'G-DD997656SV');
+	</script>
+
+	<meta charset="utf-8" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge"><title>Vector Columns, Faster Nested Reads: Hardwood 1.1.0.CR2 Is Out - Gunnar Morling</title>
+	<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
+	<link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png" />
+	<link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png" />
+	<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png" />
+	<link rel="shortcut icon" href="/favicon/favicon.ico" />
+
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+
+	
+	<link rel="preload" href="/fonts/raleway-v37-latin-200.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/raleway-v37-latin-300.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/raleway-v37-latin-regular.woff2" as="font" type="font/woff2" crossorigin>
+
+	<link rel="preload" href="/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin>
+
+	<link rel="preload" href="/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin><meta property="og:url" content="https://www.morling.dev/blog/vector-columns-faster-nested-reads-hardwood-1-1-0-cr2/">
+  <meta property="og:site_name" content="Gunnar Morling">
+  <meta property="og:title" content="Vector Columns, Faster Nested Reads: Hardwood 1.1.0.CR2 Is Out">
+  <meta property="og:description" content=" The second release candidate of Hardwood 1.1 is out! With this release, the public API of Hardwood 1.1 is in its final shape. On top of that, CR2 adds support for vector columns such as embeddings, …">
+  <meta property="og:locale" content="en-us">
+  <meta property="og:type" content="blog">
+    <meta property="article:section" content="blog">
+    <meta property="article:published_time" content="2026-12-16T17:15:00&#43;01:00">
+    <meta property="article:modified_time" content="2026-12-16T17:15:00&#43;01:00">
+
+<meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Vector Columns, Faster Nested Reads: Hardwood 1.1.0.CR2 Is Out">
+  <meta name="twitter:description" content=" The second release candidate of Hardwood 1.1 is out! With this release, the public API of Hardwood 1.1 is in its final shape. On top of that, CR2 adds support for vector columns such as embeddings, …">
+<link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.11.2/css/all.min.css" />
+	<link rel="stylesheet" type="text/css" media="screen" href="/css/normalize.min.efd5060e5dbdbc4655a896b01b99c2b759dc5710f5cfda5ed34c2259de325469.css" />
+	<link rel="stylesheet" type="text/css" media="screen" href="/css/main.min.7e747dab5a47b967474cfdc64085734aa21b459c2bc3519033238d0258bb7dcc.css" />
+
+	
+	<link rel="stylesheet" type="text/css" href="/css/base16.dark.min.c40398d5ec04ac387c57141dc29e820fc4012da1cf2af8235004fc9945fa76a8.css" />
+	
+	<link rel="stylesheet" type="text/css" href="/css/morlingdev.min.b746b7f722a2bd5b8f1a1db568d6814da1fb301d89dccac0390e7a418f1ef678.css" />
+	
+
+	<script>
+		const searchUrl = "https:\/\/search-morling-dev.onrender.com\/";
+		const apiKey = "ff90d45f4afad3bd914c";
+	</script>
+	<script src="/js/main.min.9ee619eea7f51473f4284ef86c76bdb1b0089e19781ca97275924edf53be5bd4.js"></script>
+	<script src="https://www.morling.dev//js/medium-zoom.min.js"></script>
+
+	<noscript>
+		<style type="text/css">
+			.club { display:none; }
+		</style>
+	</noscript>
+</head>
+
+<body>
+	<div class="container wrapper post">
+		<div class="header">
+	<div class="header-image-container">
+		<img class="header-image" src="/images/gunnar_morling.jpg" alt="Gunnar Morling">
+	</div>
+	<div class="header-title">
+		<h1 class="site-title"><a href="https://www.morling.dev/">Gunnar Morling</a></h1>
+		<div class="site-description"><h2>Random Musings on All Things Software Engineering</h2></div>
+	</div>
+	<div class="header-nav-wrapper">
+		<nav class="row pre-nav">
+			<div class="pull-right">
+				<ul class="flat"><li>
+						<a href="/blog/index.xml" title="RSS FEED">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#rss"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://github.com/gunnarmorling" title="GitHub">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#github"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://bsky.app/profile/gunnarmorling.dev" title="Bluesky">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#cloud"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://twitter.com/gunnarmorling" title="Twitter">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#twitter"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://www.linkedin.com/in/gunnar-morling/" title="LinkedIn">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#linkedin"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://mastodon.online/@gunnarmorling" title="Mastodon">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#message-square"/>
+							</svg>
+						</a>
+					</li></ul>
+			</div>
+		</nav>
+		<nav class="row nav">
+			<div>
+				<ul class="flat">
+					
+					<li>
+						<a href="/blog">Blog</a>
+					</li>
+					
+					<li>
+						<a href="/projects/">Projects</a>
+					</li>
+					
+					<li>
+						<a href="/conferences/">Conferences</a>
+					</li>
+					
+					<li>
+						<a href="/podcasts/">Podcasts</a>
+					</li>
+					
+					<li>
+						<a href="/about/">About</a>
+					</li>
+					
+				</ul>
+			</div>
+			<div class="pull-right">
+				<div class="club">
+					<form id="myForm">
+						<input type="text" id="inputSearch" name="q" placeholder="Search..." onfocus="warmUp(this)">
+						<button type="submit" id="buttonSubmitSearch" style="line-height: normal;"><i id="iconSearch" class="fa fa-search"></i></button>
+					</form>
+				</div>
+			</div>
+		</nav>
+	</div>
+</div>
+
+<script type="text/javascript">
+	window.addEventListener( "load", function () {
+		const form = document.getElementById( "myForm" );
+
+		form.addEventListener("submit", function (event) {
+			event.preventDefault();
+			sendData(new FormData(form));
+		});
+	});
+</script>
+
+
+		<div id = "main-content">
+			<div class="post-header">
+				<h1 class="title">Vector Columns, Faster Nested Reads: Hardwood 1.1.0.CR2 Is Out</h1>
+				<div class="post-meta-line">
+					<span class="meta">Posted at Dec 16, 2026</span>
+					
+					<span class="post-tags-inline">
+						
+						<a href="/tags/parquet">parquet</a>
+						
+						<a href="/tags/open-source">open-source</a>
+						
+						<a href="/tags/java">java</a>
+						
+						<a href="/tags/performance">performance</a>
+						
+						<a href="/tags/hardwood">hardwood</a>
+						
+					</span>
+					
+				</div>
+			</div>
+
+			<div class="post-content">
+				<div id="toc" class="toc">
+<div id="toctitle">Table of Contents</div>
+<ul class="sectlevel1">
+<li><a href="#_vector_columns">Vector Columns</a></li>
+<li><a href="#_declaring_columns_by_their_logical_type">Declaring Columns by Their Logical Type</a></li>
+<li><a href="#_performance">Performance</a></li>
+<li><a href="#_also_in_this_release">Also in This Release</a></li>
+<li><a href="#_whats_next">What’s Next</a></li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The second release candidate of Hardwood 1.1 is out!
+With this release, the public API of Hardwood 1.1 is in its final shape.
+On top of that, CR2 adds support for vector columns such as embeddings, simplifies how writer schemas are declared, makes reads of nested and wide schemas substantially faster, and fixes a number of bugs.</p>
+</div>
+<div class="paragraph">
+<p>As always, you can retrieve the Hardwood library JARs from <a href="https://central.sonatype.com/search?q=hardwood">Maven Central</a>.
+Binaries for the Hardwood CLI are available on the <a href="https://github.com/hardwood-hq/hardwood/releases/tag/v1.1.0.CR2">GitHub releases page</a>.</p>
+</div>
+<div class="sect1">
+<h2 id="_vector_columns">Vector Columns<a class="anchor" href="#_vector_columns"></a></h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Thanks to a recent addition to the spec, vectors such as embeddings are now a <a href="https://parquet.apache.org/docs/file-format/types/logicaltypes/#finite-vectors">first-class citizen in Parquet</a>:
+the new <code>FINITE_VECTOR</code> logical type annotates fixed-length lists of finite, non-null elements.</p>
+</div>
+<div class="paragraph">
+<p>Storing embeddings in Parquet lets you do a <a href="https://www.linkedin.com/posts/gunnar-morling_vectors-eg-think-embeddings-are-now-a-share-7535389099902287872-iHqB">number of interesting things</a>, such as running brute-force similarity search over small to medium numbers of vectors without standing up a dedicated vector database,
+keeping historic vectors in a data lake at a lower cost than in your live index,
+or creating embeddings once in a pipeline and letting any number of consumers (re-)ingest them.</p>
+</div>
+<div class="paragraph">
+<p>Hardwood is one of the first Parquet libraries to support <code>FINITE_VECTOR</code>: version 1.1.0.CR2 reads and writes such columns.
+The following example shows the complete round trip:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="java"><table class="linenotable"><tbody><tr><td class="linenos gl"><pre class="lineno"> 1
+ 2
+ 3
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+</pre></td><td class="code"><pre><span class="c1">// from a database, a Kafka topic, a crawl, ...</span>
+<span class="nc">List</span><span class="o">&lt;</span><span class="nc">Document</span><span class="o">&gt;</span> <span class="n">documents</span> <span class="o">=</span> <span class="o">...;</span>
+<span class="c1">// e.g. Spring AI, or a client for an embedding API</span>
+<span class="nc">EmbeddingModel</span> <span class="n">model</span> <span class="o">=</span> <span class="o">...;</span>
+
+<span class="nc">FileSchema</span> <span class="n">schema</span> <span class="o">=</span> <span class="nc">FileSchema</span><span class="o">.</span><span class="na">builder</span><span class="o">(</span><span class="s">&#34;document&#34;</span><span class="o">)</span>
+        <span class="o">.</span><span class="na">primitive</span><span class="o">(</span><span class="s">&#34;id&#34;</span><span class="o">,</span> <span class="no">INT64</span><span class="o">,</span> <span class="no">REQUIRED</span><span class="o">)</span>
+        <span class="o">.</span><span class="na">finiteVector</span><span class="o">(</span><span class="s">&#34;embedding&#34;</span><span class="o">,</span> <span class="no">REQUIRED</span><span class="o">,</span> <span class="mi">768</span><span class="o">,</span> <i class="conum" data-value="1"></i><b>(1)</b>
+                <span class="n">e</span> <span class="o">-&gt;</span> <span class="n">e</span><span class="o">.</span><span class="na">primitive</span><span class="o">(</span><span class="n">float16</span><span class="o">()))</span>
+        <span class="o">.</span><span class="na">build</span><span class="o">();</span>
+<span class="nc">WriterConfig</span> <span class="n">config</span> <span class="o">=</span> <span class="nc">WriterConfig</span><span class="o">.</span><span class="na">builder</span><span class="o">()</span>
+        <span class="o">.</span><span class="na">precisionLossPolicy</span><span class="o">(</span><span class="no">ROUND</span><span class="o">)</span> <i class="conum" data-value="2"></i><b>(2)</b>
+        <span class="o">.</span><span class="na">build</span><span class="o">();</span>
+
+<span class="c1">// Write</span>
+<span class="k">try</span> <span class="o">(</span><span class="nc">ParquetFileWriter</span> <span class="n">writer</span> <span class="o">=</span> <span class="nc">ParquetFileWriter</span><span class="o">.</span><span class="na">create</span><span class="o">(</span>
+        <span class="nc">OutputFile</span><span class="o">.</span><span class="na">of</span><span class="o">(</span><span class="n">file</span><span class="o">),</span> <span class="n">schema</span><span class="o">,</span> <span class="n">config</span><span class="o">))</span> <span class="o">{</span>
+    <span class="nc">RowWriter</span> <span class="n">rows</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="na">rowWriter</span><span class="o">();</span>
+    <span class="k">for</span> <span class="o">(</span><span class="nc">Document</span> <span class="n">doc</span> <span class="o">:</span> <span class="n">documents</span><span class="o">)</span> <span class="o">{</span>
+        <span class="kt">float</span><span class="o">[]</span> <span class="n">embedding</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="na">embed</span><span class="o">(</span><span class="n">doc</span><span class="o">.</span><span class="na">text</span><span class="o">());</span>
+        <span class="n">rows</span><span class="o">.</span><span class="na">writeRow</span><span class="o">(</span><span class="n">row</span> <span class="o">-&gt;</span> <span class="n">row</span>
+                <span class="o">.</span><span class="na">setLong</span><span class="o">(</span><span class="s">&#34;id&#34;</span><span class="o">,</span> <span class="n">doc</span><span class="o">.</span><span class="na">id</span><span class="o">())</span>
+                <span class="o">.</span><span class="na">setList</span><span class="o">(</span><span class="s">&#34;embedding&#34;</span><span class="o">,</span> <span class="n">v</span> <span class="o">-&gt;</span> <span class="n">v</span><span class="o">.</span><span class="na">addFloats</span><span class="o">(</span><span class="n">embedding</span><span class="o">)));</span> <i class="conum" data-value="3"></i><b>(3)</b>
+    <span class="o">}</span>
+<span class="o">}</span>
+
+<span class="c1">// Read</span>
+<span class="k">try</span> <span class="o">(</span><span class="nc">ParquetFileReader</span> <span class="n">reader</span> <span class="o">=</span> <span class="nc">ParquetFileReader</span><span class="o">.</span><span class="na">open</span><span class="o">(</span>
+        <span class="nc">InputFile</span><span class="o">.</span><span class="na">of</span><span class="o">(</span><span class="n">file</span><span class="o">));</span>
+     <span class="nc">RowReader</span> <span class="n">rows</span> <span class="o">=</span> <span class="n">reader</span><span class="o">.</span><span class="na">rowReader</span><span class="o">())</span> <span class="o">{</span>
+    <span class="k">while</span> <span class="o">(</span><span class="n">rows</span><span class="o">.</span><span class="na">hasNext</span><span class="o">())</span> <span class="o">{</span>
+        <span class="n">rows</span><span class="o">.</span><span class="na">next</span><span class="o">();</span>
+        <span class="kt">float</span><span class="o">[]</span> <span class="n">vector</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="na">getList</span><span class="o">(</span><span class="s">&#34;embedding&#34;</span><span class="o">).</span><span class="na">floats</span><span class="o">().</span><span class="na">toArray</span><span class="o">();</span>
+        <span class="c1">// ... compute similarity, build an index, etc.</span>
+    <span class="o">}</span>
+<span class="o">}</span>
+</pre></td></tr></tbody></table></code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tbody><tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>A vector of 768 half-precision floats per row</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>Round each <code>float</code> to the nearest <code>FLOAT16</code> value instead of rejecting it</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="3"></i><b>3</b></td>
+<td>Writes the whole vector in one call</td>
+</tr>
+</tbody></table>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="paragraph">
+<p>The writer checks every vector against the declared length and rejects NaN and infinite values; supported element types include <code>FLOAT</code> and <code>FLOAT16</code>.
+Internally, Hardwood’s reader handles vector columns with its <a href="https://www.morling.dev/blog/fast-path-for-fixed-length-lists-in-parquet/">fast path for fixed-length lists</a>,
+which avoids processing the repetition levels<sup>1</sup> and reads up to 3.7× faster than regular lists through the row reader, on par with a flat column holding the same amount of data.
+This fast path also applies to plain list columns whose lists all have the same length.
+<code>FLOAT16</code> vectors, which take half the storage of <code>FLOAT</code>, now read more than twice as fast as before.
+To learn more about writing and reading vector embeddings with Hardwood, check out <a href="https://hardwood.dev/latest/how-to/embeddings/">this how-to</a>.</p>
+</div>
+<div class="sidebarblock aside">
+<div class="content">
+<div class="paragraph">
+<p>[1] <code>FINITE_VECTOR</code> doesn’t change how vectors are stored: it annotates a regular three-level <code>LIST</code>, so each element still comes with its repetition and definition levels, and readers unaware of the annotation read the column as a plain list.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_declaring_columns_by_their_logical_type">Declaring Columns by Their Logical Type<a class="anchor" href="#_declaring_columns_by_their_logical_type"></a></h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>As we’re approaching 1.1.0.Final, we’ve taken another pass at improving and cleaning up the public writer API.
+The most visible change concerns how you declare the columns of a schema.
+Previously, an annotated column stated its type twice:
+the physical type in the <code>primitive(...)</code> call, and the logical type in a lambda.
+As each logical type implies its physical type, you now just pass the logical type:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="java"><table class="linenotable"><tbody><tr><td class="linenos gl"><pre class="lineno"> 1
+ 2
+ 3
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9
+10
+11
+12
+13
+14
+15
+</pre></td><td class="code"><pre><span class="c1">// Before (1.1.0.CR1)</span>
+<span class="nc">FileSchema</span> <span class="n">schema</span> <span class="o">=</span> <span class="nc">FileSchema</span><span class="o">.</span><span class="na">builder</span><span class="o">(</span><span class="s">&#34;person&#34;</span><span class="o">)</span>
+        <span class="o">.</span><span class="na">primitive</span><span class="o">(</span><span class="s">&#34;id&#34;</span><span class="o">,</span> <span class="no">INT64</span><span class="o">,</span> <span class="no">REQUIRED</span><span class="o">)</span>
+        <span class="o">.</span><span class="na">primitive</span><span class="o">(</span><span class="s">&#34;name&#34;</span><span class="o">,</span> <span class="no">BYTE_ARRAY</span><span class="o">,</span> <span class="no">REQUIRED</span><span class="o">,</span>
+                <span class="n">col</span> <span class="o">-&gt;</span> <span class="n">col</span><span class="o">.</span><span class="na">logicalType</span><span class="o">(</span><span class="n">string</span><span class="o">()))</span>
+        <span class="o">.</span><span class="na">primitive</span><span class="o">(</span><span class="s">&#34;hired&#34;</span><span class="o">,</span> <span class="no">INT32</span><span class="o">,</span> <span class="no">OPTIONAL</span><span class="o">,</span>
+                <span class="n">col</span> <span class="o">-&gt;</span> <span class="n">col</span><span class="o">.</span><span class="na">logicalType</span><span class="o">(</span><span class="n">date</span><span class="o">()))</span>
+        <span class="o">.</span><span class="na">build</span><span class="o">();</span>
+
+<span class="c1">// After (1.1.0.CR2)</span>
+<span class="nc">FileSchema</span> <span class="n">schema</span> <span class="o">=</span> <span class="nc">FileSchema</span><span class="o">.</span><span class="na">builder</span><span class="o">(</span><span class="s">&#34;person&#34;</span><span class="o">)</span>
+        <span class="o">.</span><span class="na">primitive</span><span class="o">(</span><span class="s">&#34;id&#34;</span><span class="o">,</span> <span class="no">INT64</span><span class="o">,</span> <span class="no">REQUIRED</span><span class="o">)</span>
+        <span class="o">.</span><span class="na">primitive</span><span class="o">(</span><span class="s">&#34;name&#34;</span><span class="o">,</span> <span class="n">string</span><span class="o">(),</span> <span class="no">REQUIRED</span><span class="o">)</span>
+        <span class="o">.</span><span class="na">primitive</span><span class="o">(</span><span class="s">&#34;hired&#34;</span><span class="o">,</span> <span class="n">date</span><span class="o">(),</span> <span class="no">OPTIONAL</span><span class="o">)</span>
+        <span class="o">.</span><span class="na">build</span><span class="o">();</span>
+</pre></td></tr></tbody></table></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>This shortens the most common column declarations, and you don’t need to know which physical types a logical type may use.
+Where a logical type can be stored in more than one physical type, <code>physicalType(...)</code> in the column lambda picks another one.
+A <code>DECIMAL</code>, for instance, by default goes into <code>INT32</code>, <code>INT64</code> or <code>FIXED_LEN_BYTE_ARRAY</code>, depending on its precision.
+If you want to store it as a <code>BYTE_ARRAY</code> instead, you can do so like this:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="java"><table class="linenotable"><tbody><tr><td class="linenos gl"><pre class="lineno">1
+2
+3
+4
+</pre></td><td class="code"><pre><span class="nc">FileSchema</span> <span class="n">schema</span> <span class="o">=</span> <span class="nc">FileSchema</span><span class="o">.</span><span class="na">builder</span><span class="o">(</span><span class="s">&#34;product&#34;</span><span class="o">)</span>
+        <span class="o">.</span><span class="na">primitive</span><span class="o">(</span><span class="s">&#34;price&#34;</span><span class="o">,</span> <span class="n">decimal</span><span class="o">(</span><span class="mi">12</span><span class="o">,</span> <span class="mi">2</span><span class="o">),</span> <span class="no">REQUIRED</span><span class="o">,</span>
+                <span class="n">col</span> <span class="o">-&gt;</span> <span class="n">col</span><span class="o">.</span><span class="na">physicalType</span><span class="o">(</span><span class="no">BYTE_ARRAY</span><span class="o">))</span>
+        <span class="o">.</span><span class="na">build</span><span class="o">();</span>
+</pre></td></tr></tbody></table></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Map keys follow the same pattern: they are declared in a lambda, e.g. <code>key -&gt; key.primitive(string())</code>, which now also allows for struct, <code>LIST</code>, <code>MAP</code> and <code>FILE</code> keys.
+When writing a map, keys and values are now set in a typed way, e.g. <code>addStringKey(&#34;region&#34;).setStringValue(&#34;eu-central-1&#34;)</code>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_performance">Performance<a class="anchor" href="#_performance"></a></h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A read projecting top-level columns together with a struct’s leaf or a list now picks the flat or nested decoding path per column, instead of using the nested path for all of them.
+This saves a substantial amount of work for the flat columns in such a mixed projection, so the read takes up to 70% less time than before.
+Further performance improvements include:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Reads of wide schemas and of files with many small row groups are no longer quadratic in the number of columns or row groups</p>
+</li>
+<li>
+<p>Faster decoding of bit-packed, <code>DELTA_BINARY_PACKED</code>, <code>BYTE_STREAM_SPLIT</code> and ALP values, and of pages with nulls</p>
+</li>
+<li>
+<p>Faster string lookups for dictionary-encoded columns</p>
+</li>
+<li>
+<p>An integer <code>IN</code> filter covering a row group’s entire value range skips the per-row checks</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Writing numeric and string columns takes up to 11% less time, too.</p>
+</div>
+<div class="paragraph">
+<p>The nightly benchmark suite we introduced with CR1, covering a set of representative Parquet read and write use cases, now runs on two machines:
+a small Intel N300 box (8 Gracemont E-cores, AVX2) and an AMD Ryzen 9 9950X (16 Zen 5 cores, AVX-512).
+Regressions in wall-clock time, CPU time or allocated memory are detected automatically via <a href="https://otava.apache.org/">Apache Otava</a>.
+The suite has already paid off: it caught a regression on wide schemas, with a scan of 10,000 columns going from 101 ms to 16.8 s and allocating 127 GiB instead of 222 MiB,
+which we could then fix before this release:</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="/images/hardwood_1_1_0_cr2_wide_scan_regression.png" alt="Nightly results of the wide-schema scan: wall time" width="CPU time and allocations spike on one night and return to their previous level with the fix"/>
+</div>
+</div>
+<div class="paragraph">
+<p>You can follow the numbers of the nightly runs on <a href="https://hardwood.dev/hardwood-benchmark-results/">this dashboard</a>.
+It shows the tremendous performance improvements we’ve made since the Hardwood 1.0 release earlier this year:
+on the Ryzen box, for instance, a full scan of a flat file with the column reader now takes 59 ms instead of 155 ms with 1.0.0.Final, using a fifth of the CPU time.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_also_in_this_release">Also in This Release<a class="anchor" href="#_also_in_this_release"></a></h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Further changes include:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>ParquetFileReader.getRowGroupIndexes(...)</code> returns the column and offset indexes of a row group</p>
+</li>
+<li>
+<p>The column reader builders take <code>head(...)</code> and <code>skip(...)</code></p>
+</li>
+<li>
+<p><code>S3Credentials</code> supports temporary credentials with a session token, and masks secrets in <code>toString()</code></p>
+</li>
+<li>
+<p>An interrupted row reader fails instead of reporting the end of its rows, and a column without an offset index no longer misaligns rows when its row group is trimmed</p>
+</li>
+<li>
+<p>Fixes for null checks on Variant leaves and for maps with the legacy <code>MAP_KEY_VALUE</code> annotation</p>
+</li>
+<li>
+<p><code>hardwood dive</code> shows the mix of page encodings per column chunk, making a dictionary’s fallback to <code>PLAIN</code> visible at a glance</p>
+</li>
+<li>
+<p>Hardwood’s artifacts on Maven Central can be <a href="https://hardwood.dev/latest/how-to/verify-a-release/">verified</a> to rebuild from the release tag</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>This release also contains several breaking changes:
+<code>LogicalType</code> has a new case <code>FiniteVectorType</code>, which exhaustive <code>switch</code> expressions over it need to handle; <code>PqList.floats()</code> and <code>booleans()</code> return unboxed list types;
+and interfaces such as <code>RowReader</code> and <code>HardwoodContext</code> are now documented as not meant to be implemented outside of Hardwood.
+If you’ve used the writer of the 1.1 preview releases, see the section above on declaring columns.
+Check out the <a href="https://hardwood.dev/latest/release-notes/#110cr2-2026-12-15">release notes</a> for details,
+and the <a href="https://hardwood.dev/api-changes/1.1.0.CR2/">API changes report</a> for all changes to the public API.
+See the <a href="https://github.com/hardwood-hq/hardwood/milestone/14?closed=1">1.1.0.CR2 milestone</a> for all 97 resolved issues.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_whats_next">What’s Next<a class="anchor" href="#_whats_next"></a></h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A big thank you to everyone who contributed to this release: <a href="https://github.com/CodyD604">Cody Dudley</a>, <a href="https://github.com/Eshwar-Tamminidi">Eshwar Chowdary T</a>, <a href="https://github.com/iifawzi">Fawzi Essam</a>, <a href="https://github.com/jerolba">Jeronimo López</a>, <a href="https://github.com/ZhaoMJ">Mingjie Zhao</a>, <a href="https://github.com/pkq403">pkq403</a>, <a href="https://github.com/richardstartin">Richard Startin</a>, and <a href="https://github.com/rionmonster">Rion Williams</a>.</p>
+</div>
+<div class="paragraph">
+<p>Barring any unforeseen issues, Hardwood 1.1.0.Final will ship before the holidays.
+For <a href="https://hardwood.dev/latest/#roadmap">Hardwood 1.2</a>, scheduled for the first half of next year, we are planning to add support for Parquet modular encryption, complete the <code>VARIANT</code> support (writing, filter push-down), and provide an API for efficiently copying and transforming Parquet files.
+There are also some really cool efforts cooking in the community:
+Rok Mihevc is exploring how to provide support for <a href="https://github.com/hardwood-hq/hardwood/pull/1973">Apache Arrow within Hardwood</a>,
+whereas Michalis Papadimitriou has started to work on <a href="https://github.com/hardwood-hq/hardwood/pull/2186">offloading Hardwood’s column decoding to GPUs</a> via TornadoVM and cuDF.
+I couldn’t be more excited about these and all the other ideas people are bringing to Hardwood!</p>
+</div>
+<div class="paragraph">
+<p>Before 1.1.0.Final ships, please give the release candidate a try, in particular the writer with its revised API, and let us know about any problems via <a href="https://github.com/hardwood-hq/hardwood/issues">GitHub issues</a> and <a href="https://github.com/hardwood-hq/hardwood/discussions">discussions</a>!</p>
+</div>
+</div>
+</div>
+			</div>
+
+			
+			
+			
+			<div class="related-posts">
+				<h3>Read Next</h3>
+				<ul>
+					
+					<li><a href="/blog/s3-writes-parallel-encoding-alp-hardwood-1-1-0-cr1/">Writing to S3, Parallel Writes, ALP: Hardwood 1.1.0.CR1 Is Out</a> <span class="meta">Nov 24, 2026</span></li>
+					
+					<li><a href="/blog/row-group-control-faster-s3-reads-footer-caching-hardwood-1-1-0-beta2/">Row-Group Control, Faster S3 Reads, Footer Caching: Hardwood 1.1.0.Beta2 Is Out</a> <span class="meta">Oct 12, 2026</span></li>
+					
+					<li><a href="/blog/parquet-file-write-support-bloom-filters-improved-performance-hardwood-1-1-0-beta1/">Parquet File Write Support, Bloom Filters, Improved Performance: Hardwood 1.1.0.Beta1 Is Out</a> <span class="meta">Aug 31, 2026</span></li>
+					
+				</ul>
+			</div>
+			
+			
+		</div>
+
+		<div class="post-footer">
+			<div style="display: flex; align-items: center; gap: 1rem;">
+				<div class="header-image-container" style="flex-shrink: 0;">
+					<img class="footer-image" src="/images/gunnar_morling.jpg" alt="Gunnar Morling">
+				</div>
+				<p style="margin: 0;">Gunnar Morling is an open-source software engineer in the Java and data streaming space, currently working as a Technologist at Confluent. Previously, he helped to build a realtime stream processing platform based on Apache Flink and led the Debezium project, a distributed platform for change data capture. He is a Java Champion and has founded multiple open source projects such as Hardwood, kcctl, JfrUnit, and MapStruct.</p>
+			</div>
+		</div>
+
+		
+		
+		<div class="post-discussions">
+			<p>Comment below, or join the discussion on
+			<a href="https://hn.algolia.com/?query=morling.dev/blog/vector-columns-faster-nested-reads-hardwood-1-1-0-cr2/">Hacker News</a>,
+			<a href="https://lobste.rs/search?q=domain:morling.dev+title:%22Vector%20Columns%2c%20Faster%20Nested%20Reads%3a%20Hardwood%201.1.0.CR2%20Is%20Out%22&what=stories">Lobsters</a>, and
+			<a href="https://www.reddit.com/search/?q=url:morling.dev/blog/vector-columns-faster-nested-reads-hardwood-1-1-0-cr2/">Reddit</a>.
+			</p>
+		</div>
+		<div id="disqus_thread"></div>
+
+<script>
+  
+  window.addEventListener('load', function() {
+    
+    setTimeout(function() {
+      const commentsContainer = document.getElementById('disqus_thread');
+      const script = document.createElement('script');
+      script.src = 'https://giscus.app/client.js';
+      script.setAttribute('data-repo', 'gunnarmorling/discussions.morling.dev');
+      script.setAttribute('data-repo-id', 'R_kgDOGXzqNQ');
+      script.setAttribute('data-category', 'Announcements');
+      script.setAttribute('data-category-id', 'DIC_kwDOGXzqNc4B_2Pq');
+      script.setAttribute('data-mapping', 'title');
+      script.setAttribute('data-reactions-enabled', '1');
+      script.setAttribute('data-emit-metadata', '0');
+      script.setAttribute('data-theme', 'light');
+      script.setAttribute('data-lang', 'en');
+      script.setAttribute('crossorigin', 'anonymous');
+      script.async = true;
+      commentsContainer.appendChild(script);
+    }, 100);
+  });
+</script>
+
+<noscript>Please enable JavaScript, or join the <a href="https://github.com/gunnarmorling/discussions.morling.dev/discussions/">discussion on GitHub</a>.</noscript>
+</div>
+	<div class="footer wrapper">
+	<nav class="nav">
+		<div> © 2019 - 2026 Gunnar Morling |  Licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">Creative Commons BY-SA 4.0</a> | <a href="/ai">How I use (and don't use) AI</a></div>
+	</nav>
+</div><script>
+	mediumZoom(document.querySelectorAll('div.imageblock > div.content > img'))
+</script>
+
+</body>
+</html>
