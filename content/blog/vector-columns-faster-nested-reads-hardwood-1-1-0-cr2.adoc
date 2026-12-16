@@ -1,0 +1,199 @@
+---
+title: "Vector Columns, Faster Nested Reads: Hardwood 1.1.0.CR2 Is Out"
+date: 2026-12-16T17:15:00+01:00
+draft: false
+markup: adoc
+tags:
+  - parquet
+  - open-source
+  - java
+  - performance
+  - hardwood
+
+---
+:source-highlighter: rouge
+:rouge-style: base16.dark
+:icons: font
+:imagesdir: /images
+ifdef::env-github[]
+:imagesdir: ../../static/images
+endif::[]
+
+The second release candidate of Hardwood 1.1 is out!
+With this release, the public API of Hardwood 1.1 is in its final shape.
+On top of that, CR2 adds support for vector columns such as embeddings, simplifies how writer schemas are declared, makes reads of nested and wide schemas substantially faster, and fixes a number of bugs.
+
+As always, you can retrieve the Hardwood library JARs from https://central.sonatype.com/search?q=hardwood[Maven Central].
+Binaries for the Hardwood CLI are available on the https://github.com/hardwood-hq/hardwood/releases/tag/v1.1.0.CR2[GitHub releases page].
+
+<!--more-->
+
+== Vector Columns
+
+Thanks to a recent addition to the spec, vectors such as embeddings are now a https://parquet.apache.org/docs/file-format/types/logicaltypes/#finite-vectors[first-class citizen in Parquet]:
+the new `FINITE_VECTOR` logical type annotates fixed-length lists of finite, non-null elements.
+
+Storing embeddings in Parquet lets you do a https://www.linkedin.com/posts/gunnar-morling_vectors-eg-think-embeddings-are-now-a-share-7535389099902287872-iHqB[number of interesting things], such as running brute-force similarity search over small to medium numbers of vectors without standing up a dedicated vector database,
+keeping historic vectors in a data lake at a lower cost than in your live index,
+or creating embeddings once in a pipeline and letting any number of consumers (re-)ingest them.
+
+Hardwood is one of the first Parquet libraries to support `FINITE_VECTOR`: version 1.1.0.CR2 reads and writes such columns.
+The following example shows the complete round trip:
+
+[source,java,linenums=true]
+----
+// from a database, a Kafka topic, a crawl, ...
+List<Document> documents = ...;
+// e.g. Spring AI, or a client for an embedding API
+EmbeddingModel model = ...;
+
+FileSchema schema = FileSchema.builder("document")
+        .primitive("id", INT64, REQUIRED)
+        .finiteVector("embedding", REQUIRED, 768, // <1>
+                e -> e.primitive(float16()))
+        .build();
+WriterConfig config = WriterConfig.builder()
+        .precisionLossPolicy(ROUND) // <2>
+        .build();
+
+// Write
+try (ParquetFileWriter writer = ParquetFileWriter.create(
+        OutputFile.of(file), schema, config)) {
+    RowWriter rows = writer.rowWriter();
+    for (Document doc : documents) {
+        float[] embedding = model.embed(doc.text());
+        rows.writeRow(row -> row
+                .setLong("id", doc.id())
+                .setList("embedding", v -> v.addFloats(embedding))); // <3>
+    }
+}
+
+// Read
+try (ParquetFileReader reader = ParquetFileReader.open(
+        InputFile.of(file));
+     RowReader rows = reader.rowReader()) {
+    while (rows.hasNext()) {
+        rows.next();
+        float[] vector = rows.getList("embedding").floats().toArray();
+        // ... compute similarity, build an index, etc.
+    }
+}
+----
+<1> A vector of 768 half-precision floats per row
+<2> Round each `float` to the nearest `FLOAT16` value instead of rejecting it
+<3> Writes the whole vector in one call
+
+--
+The writer checks every vector against the declared length and rejects NaN and infinite values; supported element types include `FLOAT` and `FLOAT16`.
+Internally, Hardwood's reader handles vector columns with its https://www.morling.dev/blog/fast-path-for-fixed-length-lists-in-parquet/[fast path for fixed-length lists],
+which avoids processing the repetition levels+++<sup>1</sup>+++ and reads up to 3.7× faster than regular lists through the row reader, on par with a flat column holding the same amount of data.
+This fast path also applies to plain list columns whose lists all have the same length.
+`FLOAT16` vectors, which take half the storage of `FLOAT`, now read more than twice as fast as before.
+To learn more about writing and reading vector embeddings with Hardwood, check out https://hardwood.dev/latest/how-to/embeddings/[this how-to].
+
+[.aside]
+****
+[1] `FINITE_VECTOR` doesn't change how vectors are stored: it annotates a regular three-level `LIST`, so each element still comes with its repetition and definition levels, and readers unaware of the annotation read the column as a plain list.
+****
+--
+
+== Declaring Columns by Their Logical Type
+
+As we're approaching 1.1.0.Final, we've taken another pass at improving and cleaning up the public writer API.
+The most visible change concerns how you declare the columns of a schema.
+Previously, an annotated column stated its type twice:
+the physical type in the `+primitive(...)+` call, and the logical type in a lambda.
+As each logical type implies its physical type, you now just pass the logical type:
+
+[source,java,linenums=true]
+----
+// Before (1.1.0.CR1)
+FileSchema schema = FileSchema.builder("person")
+        .primitive("id", INT64, REQUIRED)
+        .primitive("name", BYTE_ARRAY, REQUIRED,
+                col -> col.logicalType(string()))
+        .primitive("hired", INT32, OPTIONAL,
+                col -> col.logicalType(date()))
+        .build();
+
+// After (1.1.0.CR2)
+FileSchema schema = FileSchema.builder("person")
+        .primitive("id", INT64, REQUIRED)
+        .primitive("name", string(), REQUIRED)
+        .primitive("hired", date(), OPTIONAL)
+        .build();
+----
+
+This shortens the most common column declarations, and you don't need to know which physical types a logical type may use.
+Where a logical type can be stored in more than one physical type, `+physicalType(...)+` in the column lambda picks another one.
+A `DECIMAL`, for instance, by default goes into `INT32`, `INT64` or `FIXED_LEN_BYTE_ARRAY`, depending on its precision.
+If you want to store it as a `BYTE_ARRAY` instead, you can do so like this:
+
+[source,java,linenums=true]
+----
+FileSchema schema = FileSchema.builder("product")
+        .primitive("price", decimal(12, 2), REQUIRED,
+                col -> col.physicalType(BYTE_ARRAY))
+        .build();
+----
+
+Map keys follow the same pattern: they are declared in a lambda, e.g. `+key -> key.primitive(string())+`, which now also allows for struct, `LIST`, `MAP` and `FILE` keys.
+When writing a map, keys and values are now set in a typed way, e.g. `addStringKey("region").setStringValue("eu-central-1")`.
+
+== Performance
+
+A read projecting top-level columns together with a struct's leaf or a list now picks the flat or nested decoding path per column, instead of using the nested path for all of them.
+This saves a substantial amount of work for the flat columns in such a mixed projection, so the read takes up to 70% less time than before.
+Further performance improvements include:
+
+* Reads of wide schemas and of files with many small row groups are no longer quadratic in the number of columns or row groups
+* Faster decoding of bit-packed, `DELTA_BINARY_PACKED`, `BYTE_STREAM_SPLIT` and ALP values, and of pages with nulls
+* Faster string lookups for dictionary-encoded columns
+* An integer `IN` filter covering a row group's entire value range skips the per-row checks
+
+Writing numeric and string columns takes up to 11% less time, too.
+
+The nightly benchmark suite we introduced with CR1, covering a set of representative Parquet read and write use cases, now runs on two machines:
+a small Intel N300 box (8 Gracemont E-cores, AVX2) and an AMD Ryzen 9 9950X (16 Zen 5 cores, AVX-512).
+Regressions in wall-clock time, CPU time or allocated memory are detected automatically via https://otava.apache.org/[Apache Otava].
+The suite has already paid off: it caught a regression on wide schemas, with a scan of 10,000 columns going from 101 ms to 16.8 s and allocating 127 GiB instead of 222 MiB,
+which we could then fix before this release:
+
+image::hardwood_1_1_0_cr2_wide_scan_regression.png[Nightly results of the wide-schema scan: wall time, CPU time and allocations spike on one night and return to their previous level with the fix]
+
+You can follow the numbers of the nightly runs on https://hardwood.dev/hardwood-benchmark-results/[this dashboard].
+It shows the tremendous performance improvements we've made since the Hardwood 1.0 release earlier this year:
+on the Ryzen box, for instance, a full scan of a flat file with the column reader now takes 59 ms instead of 155 ms with 1.0.0.Final, using a fifth of the CPU time.
+
+== Also in This Release
+
+Further changes include:
+
+* `+ParquetFileReader.getRowGroupIndexes(...)+` returns the column and offset indexes of a row group
+* The column reader builders take `+head(...)+` and `+skip(...)+`
+* `S3Credentials` supports temporary credentials with a session token, and masks secrets in `toString()`
+* An interrupted row reader fails instead of reporting the end of its rows, and a column without an offset index no longer misaligns rows when its row group is trimmed
+* Fixes for null checks on Variant leaves and for maps with the legacy `MAP_KEY_VALUE` annotation
+* `hardwood dive` shows the mix of page encodings per column chunk, making a dictionary's fallback to `PLAIN` visible at a glance
+* Hardwood's artifacts on Maven Central can be https://hardwood.dev/latest/how-to/verify-a-release/[verified] to rebuild from the release tag
+
+This release also contains several breaking changes:
+`LogicalType` has a new case `FiniteVectorType`, which exhaustive `switch` expressions over it need to handle; `PqList.floats()` and `booleans()` return unboxed list types;
+and interfaces such as `RowReader` and `HardwoodContext` are now documented as not meant to be implemented outside of Hardwood.
+If you've used the writer of the 1.1 preview releases, see the section above on declaring columns.
+Check out the https://hardwood.dev/latest/release-notes/#110cr2-2026-12-15[release notes] for details,
+and the https://hardwood.dev/api-changes/1.1.0.CR2/[API changes report] for all changes to the public API.
+See the https://github.com/hardwood-hq/hardwood/milestone/14?closed=1[1.1.0.CR2 milestone] for all 97 resolved issues.
+
+== What's Next
+
+A big thank you to everyone who contributed to this release: https://github.com/CodyD604[Cody Dudley], https://github.com/Eshwar-Tamminidi[Eshwar Chowdary T], https://github.com/iifawzi[Fawzi Essam], https://github.com/jerolba[Jeronimo López], https://github.com/ZhaoMJ[Mingjie Zhao], https://github.com/pkq403[pkq403], https://github.com/richardstartin[Richard Startin], and https://github.com/rionmonster[Rion Williams].
+
+Barring any unforeseen issues, Hardwood 1.1.0.Final will ship before the holidays.
+For https://hardwood.dev/latest/#roadmap[Hardwood 1.2], scheduled for the first half of next year, we are planning to add support for Parquet modular encryption, complete the `VARIANT` support (writing, filter push-down), and provide an API for efficiently copying and transforming Parquet files.
+There are also some really cool efforts cooking in the community:
+Rok Mihevc is exploring how to provide support for https://github.com/hardwood-hq/hardwood/pull/1973[Apache Arrow within Hardwood],
+whereas Michalis Papadimitriou has started to work on https://github.com/hardwood-hq/hardwood/pull/2186[offloading Hardwood's column decoding to GPUs] via TornadoVM and cuDF.
+I couldn't be more excited about these and all the other ideas people are bringing to Hardwood!
+
+Before 1.1.0.Final ships, please give the release candidate a try, in particular the writer with its revised API, and let us know about any problems via https://github.com/hardwood-hq/hardwood/issues[GitHub issues] and https://github.com/hardwood-hq/hardwood/discussions[discussions]!
