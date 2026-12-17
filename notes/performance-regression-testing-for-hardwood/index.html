@@ -37,7 +37,8 @@
 	<link rel="preload" href="/fonts/lora-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin><meta property="og:url" content="https://www.morling.dev/notes/performance-regression-testing-for-hardwood/">
   <meta property="og:site_name" content="Gunnar Morling">
   <meta property="og:title" content="Performance Regression Testing for Hardwood">
-  <meta property="og:description" content=" Some notes on continuous performance testing, based on the performance regression test suite for Hardwood, a JVM library for reading and writing Parquet. It runs every night at 3:00 am on two …">
+  <meta property="og:description" content=" Some notes on continuous performance testing, based on the performance regression test suite for Hardwood, a JVM library for reading and writing Parquet.
+It runs every night at 3:00 am on two …">
   <meta property="og:locale" content="en-us">
   <meta property="og:type" content="notes">
     <meta property="article:section" content="notes">
@@ -46,7 +47,8 @@
 
 <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Performance Regression Testing for Hardwood">
-  <meta name="twitter:description" content=" Some notes on continuous performance testing, based on the performance regression test suite for Hardwood, a JVM library for reading and writing Parquet. It runs every night at 3:00 am on two …">
+  <meta name="twitter:description" content=" Some notes on continuous performance testing, based on the performance regression test suite for Hardwood, a JVM library for reading and writing Parquet.
+It runs every night at 3:00 am on two …">
 <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.11.2/css/all.min.css" />
 	<link rel="stylesheet" type="text/css" media="screen" href="/css/normalize.min.efd5060e5dbdbc4655a896b01b99c2b759dc5710f5cfda5ed34c2259de325469.css" />
 	<link rel="stylesheet" type="text/css" media="screen" href="/css/main.min.7e747dab5a47b967474cfdc64085734aa21b459c2bc3519033238d0258bb7dcc.css" />
@@ -185,9 +187,14 @@
 </div>
 <div class="paragraph">
 <p>Some notes on continuous performance testing,
-based on the <a href="https://github.com/hardwood-hq/hardwood-benchmarks">performance regression test suite</a> for <a href="https://hardwood.dev">Hardwood</a>, a JVM library for reading and writing Parquet.
-It runs every night at 3:00 am on two dedicated machines: a small Intel N300 box (8 Gracemont E-cores, AVX2) and an AMD Ryzen 9 9950X (16 Zen 5 cores, AVX-512), covering ~45 contenders of representative Parquet workloads.
-Results are published on <a href="https://hardwood.dev/hardwood-benchmark-results/">this dashboard</a>.</p>
+based on the <a href="https://github.com/hardwood-hq/hardwood-benchmarks">performance regression test suite</a> for <a href="https://hardwood.dev">Hardwood</a>, a JVM library for reading and writing Parquet.</p>
+</div>
+<div class="paragraph">
+<p>It runs every night at 3:00 am on two dedicated machines: a small Intel N300 box (8 Gracemont E-cores, AVX2) and an AMD Ryzen 9 9950X (16 Zen 5 cores, AVX-512), covering ~45 contenders of representative Parquet workloads.
+The goal is to track performance improvements in Hardwood over time and to identify any potential regressions before they ship.</p>
+</div>
+<div class="paragraph">
+<p>Results are published on <a href="https://hardwood.dev/hardwood-benchmark-results/">this dashboard</a>; the suite’s <a href="https://github.com/hardwood-hq/hardwood-benchmarks/blob/main/_designs/REGRESSION_SUITE.md">design document</a> has all the details.</p>
 </div>
 <div class="sect1">
 <h2 id="_machines">Machines<a class="anchor" href="#_machines"></a></h2>
@@ -280,7 +287,7 @@ Results are published on <a href="https://hardwood.dev/hardwood-benchmark-result
 <div class="content">
 <img src="/images/hardwood_1_1_0_cr2_wide_scan_regression.png" alt="Nightly results of the wide-schema scan: wall time" width="CPU time and allocations spike on one night and return to their previous level with the fix"/>
 </div>
-<div class="title">Figure 3. A regression caught by the nightly run, with the fix in place the following night; as it only lasted for a single run, Otava doesn’t show it as a change point any longer</div>
+<div class="title">Figure 3. <a href="/blog/vector-columns-faster-nested-reads-hardwood-1-1-0-cr2/#_performance">Regression in a wide scan</a>, caught by the nightly run, with the fix in place the following night; it only lasted for a single run, so Otava doesn’t show it as a change point any longer</div>
 </div>
 <div class="ulist">
 <ul>
