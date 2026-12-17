@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html>
+<head>
+	
+	<script async src="https://www.googletagmanager.com/gtag/js?id=G-DD997656SV"></script>
+	<script>
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		gtag('js', new Date());
+
+		gtag('config', 'G-DD997656SV');
+	</script>
+
+	<meta charset="utf-8" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge"><title>Performance Regression Testing for Hardwood - Gunnar Morling</title>
+	<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
+	<link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png" />
+	<link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png" />
+	<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png" />
+	<link rel="shortcut icon" href="/favicon/favicon.ico" />
+
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+
+	
+	<link rel="preload" href="/fonts/raleway-v37-latin-200.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/raleway-v37-latin-300.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/raleway-v37-latin-regular.woff2" as="font" type="font/woff2" crossorigin>
+
+	<link rel="preload" href="/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin>
+
+	<link rel="preload" href="/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin><meta property="og:url" content="https://www.morling.dev/notes/performance-regression-testing-for-hardwood/">
+  <meta property="og:site_name" content="Gunnar Morling">
+  <meta property="og:title" content="Performance Regression Testing for Hardwood">
+  <meta property="og:description" content=" Some notes on continuous performance testing, based on the performance regression test suite for Hardwood, a JVM library for reading and writing Parquet. It runs every night at 3:00 am on two …">
+  <meta property="og:locale" content="en-us">
+  <meta property="og:type" content="notes">
+    <meta property="article:section" content="notes">
+    <meta property="article:published_time" content="2026-12-17T10:14:20&#43;01:00">
+    <meta property="article:modified_time" content="2026-12-17T10:14:20&#43;01:00">
+
+<meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Performance Regression Testing for Hardwood">
+  <meta name="twitter:description" content=" Some notes on continuous performance testing, based on the performance regression test suite for Hardwood, a JVM library for reading and writing Parquet. It runs every night at 3:00 am on two …">
+<link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.11.2/css/all.min.css" />
+	<link rel="stylesheet" type="text/css" media="screen" href="/css/normalize.min.efd5060e5dbdbc4655a896b01b99c2b759dc5710f5cfda5ed34c2259de325469.css" />
+	<link rel="stylesheet" type="text/css" media="screen" href="/css/main.min.7e747dab5a47b967474cfdc64085734aa21b459c2bc3519033238d0258bb7dcc.css" />
+
+	
+	<link rel="stylesheet" type="text/css" href="/css/base16.dark.min.c40398d5ec04ac387c57141dc29e820fc4012da1cf2af8235004fc9945fa76a8.css" />
+	
+	<link rel="stylesheet" type="text/css" href="/css/morlingdev.min.2bcc8ed041e2e687499ace5c28f10e04a4c1af23923424394ee994280a8d86c0.css" />
+	
+
+	<script src="https://www.morling.dev//js/medium-zoom.min.js"></script>
+
+	<noscript>
+		<style type="text/css">
+			.club { display:none; }
+		</style>
+	</noscript>
+</head>
+
+<body>
+	<div class="container wrapper post">
+		<div class="header">
+	<div class="header-image-container">
+		<img class="header-image" src="/images/gunnar_morling.jpg" alt="Gunnar Morling">
+	</div>
+	<div class="header-title">
+		<h1 class="site-title"><a href="https://www.morling.dev/">Gunnar Morling</a></h1>
+		<div class="site-description"><h2>Random Musings on All Things Software Engineering</h2></div>
+	</div>
+	<div class="header-nav-wrapper">
+		<nav class="row pre-nav">
+			<div class="pull-right">
+				<ul class="flat"><li>
+						<a href="/blog/index.xml" title="RSS FEED">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#rss"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://github.com/gunnarmorling" title="GitHub">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#github"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://bsky.app/profile/gunnarmorling.dev" title="Bluesky">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#cloud"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://twitter.com/gunnarmorling" title="Twitter">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#twitter"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://www.linkedin.com/in/gunnar-morling/" title="LinkedIn">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#linkedin"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://mastodon.online/@gunnarmorling" title="Mastodon">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#message-square"/>
+							</svg>
+						</a>
+					</li></ul>
+			</div>
+		</nav>
+		<nav class="row nav">
+			<div>
+				<ul class="flat">
+					
+					<li>
+						<a href="/blog">Blog</a>
+					</li>
+					
+					<li>
+						<a href="/notes/">Notes</a>
+					</li>
+					
+					<li>
+						<a href="/projects/">Projects</a>
+					</li>
+					
+					<li>
+						<a href="/conferences/">Conferences</a>
+					</li>
+					
+					<li>
+						<a href="/podcasts/">Podcasts</a>
+					</li>
+					
+					<li>
+						<a href="/about/">About</a>
+					</li>
+					
+				</ul>
+			</div>
+		</nav>
+	</div>
+</div>
+
+
+
+		<div id = "main-content">
+			<div class="post-header">
+				<h1 class="title">Performance Regression Testing for Hardwood</h1>
+				<div class="post-meta-line">
+					<span class="meta">Posted at Dec 17, 2026</span>
+					
+					<span class="post-tags-inline">
+						
+						<a href="/tags/hardwood">hardwood</a>
+						
+						<a href="/tags/performance">performance</a>
+						
+						<a href="/tags/benchmarking">benchmarking</a>
+						
+					</span>
+					
+				</div>
+			</div>
+
+			<div class="post-content">
+				<div id="toc" class="toc">
+<div id="toctitle">Table of Contents</div>
+<ul class="sectlevel1">
+<li><a href="#_machines">Machines</a></li>
+<li><a href="#_measuring">Measuring</a></li>
+<li><a href="#_provenance_and_comparability">Provenance and Comparability</a></li>
+<li><a href="#_detecting_changes">Detecting Changes</a></li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Some notes on continuous performance testing,
+based on the <a href="https://github.com/hardwood-hq/hardwood-benchmarks">performance regression test suite</a> for <a href="https://hardwood.dev">Hardwood</a>, a JVM library for reading and writing Parquet.
+It runs every night at 3:00 am on two dedicated machines: a small Intel N300 box (8 Gracemont E-cores, AVX2) and an AMD Ryzen 9 9950X (16 Zen 5 cores, AVX-512), covering ~45 contenders of representative Parquet workloads.
+Results are published on <a href="https://hardwood.dev/hardwood-benchmark-results/">this dashboard</a>.</p>
+</div>
+<div class="sect1">
+<h2 id="_machines">Machines<a class="anchor" href="#_machines"></a></h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>Using dedicated physical machines is key; cloud VMs may suffer from noisy neighbours competing for resources (e.g. memory bandwidth), workloads may be moved to other (faster, slower) hardware, and vital performance counters aren’t available</p>
+</li>
+<li>
+<p>CPU frequency boosting or throttling make wallclock times not reproducible; for benchmarking, pin the CPU to a fixed frequency which it can sustain indefinitely while staying within its thermal and power limits; this means you will get lower absolute numbers from the hardware than what it is capable of, but for benchmarking reproducibility is much more important; Hardwood’s benchmarking suite uses <a href="https://github.com/gunnarmorling/cloud-boxes/blob/master/ansible/roles/bench_host/files/profiling-setup">this script</a> for calibration (identifying the limits) and pinning the clock rate</p>
+</li>
+<li>
+<p>To allow usage of a machine also for other purposes when it’s not running a benchmark, a <a href="https://github.com/gunnarmorling/cloud-boxes/blob/master/ansible/roles/bench_host/files/bench-lease">locking mechanism</a> (a single <code>flock</code>-based lease) ensures that measurements never overlap with anything else: a benchmark run takes the lease exclusively (and pins the clock for its duration), whereas builds take it shared, so multiple builds can run concurrently</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_measuring">Measuring<a class="anchor" href="#_measuring"></a></h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>As the JVM does JIT compilation, it needs some time to achieve peak performance with stable results, reflected in a warm-up phase in benchmarking tools like JMH; Hardwood’s benchmarking harness identifies and flags <em>unsettled</em> contenders<sup>1</sup>, i.e. when results keep improving within a run</p>
+<div class="openblock">
+<div class="content">
+<div class="sidebarblock aside">
+<div class="content">
+<div class="paragraph">
+<p>[1] A contender is one benchmark method with one set of parameters, e.g. <code>FixedSizeListScan.columnFast[768]</code>; each contender gets its own series of results.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</li>
+<li>
+<p>JIT compilation may produce different assembly in different runs (e.g. with some methods inlined or not), so a benchmark may yield two different plateaus of results; for each benchmark contender, Hardwood’s harness runs three forks (JVMs) × three iterations, flagging the contender as <em>bimodal</em> if the forks diverge beyond a certain threshold</p>
+</li>
+<li>
+<p>If you’re not careful, a benchmark’s own code (a costly aggregation loop, for instance) can be the bottleneck, shadowing any regressions or improvements in the library; as an indication, Hardwood’s suite tracks the CPU time of the benchmark’s own thread (which includes any library work happening on that thread, e.g. materializing rows); when replacing the benchmark’s consumption logic with a near-null consumer causes a major drop in wall time, this is likely the case and more detailed profiling should be done to understand where the bottleneck is</p>
+</li>
+<li>
+<p>For comparative benchmarking, e.g. Hardwood’s row reader vs. column reader, or Hardwood vs. parquet-java, a separate <em>gate step</em> ensures that all contenders actually produce the same outcome, and that the data file has the shape the benchmark is meant to measure (e.g. <a href="https://github.com/hardwood-hq/hardwood-benchmarks/blob/main/BENCHMARKS.md#1brc-over-parquet—​run-1brcsh">for 1BRC</a>, every page must be dictionary-encoded and every contender must print the aggregate the data generator recorded); gates are only re-run after a change to the benchmark code</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_provenance_and_comparability">Provenance and Comparability<a class="anchor" href="#_provenance_and_comparability"></a></h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>For each contender, its provenance (Hardwood and benchmark commits, the benchmark’s code, parameters and data files, machine and JVM configuration) and run details (per-iteration metrics of every fork including warm-up, the settled/bimodal verdict, a progress log) are captured (<a href="https://github.com/hardwood-hq/hardwood-benchmark-results/tree/main/n300/runs/2026-12-14T030211%2B0100-1.1.0-maina8cec26-SNAPSHOT">example</a>)</p>
+</li>
+<li>
+<p><em>Epochs</em> at the machine and benchmark level make explicit which results can or cannot be directly compared: a change such as a new JDK install starts a new machine epoch; changes to a benchmark (e.g. the data asset under test) are discovered automatically by fingerprinting its inputs (the benchmark code it reaches, its parameters, its data files) and start a new epoch for the affected benchmark:</p>
+</li>
+</ul>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="/images/hardwood_regression_suite_epochs.png" alt="Dashboard chart of FixedSizeListScan.columnFast with two epochs" width="508"/>
+</div>
+<div class="title">Figure 1. FixedSizeListScan.columnFast[768]: a change to the benchmark started a new epoch (blue); results of the superseded epoch (orange) are shown faded</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_detecting_changes">Detecting Changes<a class="anchor" href="#_detecting_changes"></a></h2>
+<div class="sectionbody">
+<div class="imageblock">
+<div class="content">
+<img src="/images/hardwood_regression_suite_latest_run.png" alt="Latest run panel of the regression dashboard" width="623"/>
+</div>
+<div class="title">Figure 2. The latest nightly run on the N300: change points found, and the time per run, split into measuring (blue) and gates (grey)</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><a href="https://hardwood.dev/hardwood-benchmark-results/">The dashboard</a> allows for a quick visual examination of changes and trends; in addition, <a href="https://otava.apache.org/">Apache Otava</a> is used for automatic change point detection on the wall time, CPU time, allocation metrics: rather than comparing against a fixed baseline, it statistically fits the whole history of each series, with a minimum change per metric (3% wall time, 5% CPU time, 1% allocation); it flags performance regressions and improvements; they are marked with a red or green bar in the charts; for a new regression, the nightly job re-runs the commits before and after the change point side by side and automatically logs an issue in the Hardwood tracker with the results; a regression is either fixed, or accepted with a comment on the issue whose change caused it, which the change point then links to</p>
+</li>
+</ul>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="/images/hardwood_1_1_0_cr2_wide_scan_regression.png" alt="Nightly results of the wide-schema scan: wall time" width="CPU time and allocations spike on one night and return to their previous level with the fix"/>
+</div>
+<div class="title">Figure 3. A regression caught by the nightly run, with the fix in place the following night; as it only lasted for a single run, Otava doesn’t show it as a change point any longer</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>If needed, runs for past commits/releases can be scheduled, for instance in order to establish a baseline when adding a new contender, or to get a more precise picture of the changes between two recorded runs. Otava will re-analyze the history in this case and re-compute change points; so if for instance it initially flagged a regression between commits 1 and 10, and a run for commit 5 gets backfilled, the regression would be re-attributed to 5 if it shows up there already</p>
+</li>
+<li>
+<p>If the API called by a given benchmark evolves between Hardwood versions, <a href="https://github.com/hardwood-hq/hardwood-benchmarks/tree/main/src/compat"><em>adapters</em></a> are used to run one benchmark contender against the different versions; adapters are trivial delegating wrappers which get inlined by the JIT compiler, thus not skewing the measurement; contenders requiring features not present in an older version are skipped</p>
+</li>
+<li>
+<p>Overall time budget for the suite is 60 min; a <em>quick</em> profile allows for ad-hoc runs of key contenders in less than ten minutes, allowing you to get a first impression of the potential impact of a change while working on it, comparing to the results from the last nightly run</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+
+			</div>
+
+			
+			
+			
+			<div class="related-posts">
+				<h3>Read Next</h3>
+				<ul>
+					
+					<li><a href="/blog/vector-columns-faster-nested-reads-hardwood-1-1-0-cr2/">Vector Columns, Faster Nested Reads: Hardwood 1.1.0.CR2 Is Out</a> <span class="meta">Dec 16, 2026</span></li>
+					
+					<li><a href="/blog/s3-writes-parallel-encoding-alp-hardwood-1-1-0-cr1/">Writing to S3, Parallel Writes, ALP: Hardwood 1.1.0.CR1 Is Out</a> <span class="meta">Nov 24, 2026</span></li>
+					
+					<li><a href="/blog/row-group-control-faster-s3-reads-footer-caching-hardwood-1-1-0-beta2/">Row-Group Control, Faster S3 Reads, Footer Caching: Hardwood 1.1.0.Beta2 Is Out</a> <span class="meta">Oct 12, 2026</span></li>
+					
+				</ul>
+			</div>
+			
+			
+		</div>
+
+		<div class="post-footer">
+			<div style="display: flex; align-items: center; gap: 1rem;">
+				<div class="header-image-container" style="flex-shrink: 0;">
+					<img class="footer-image" src="/images/gunnar_morling.jpg" alt="Gunnar Morling">
+				</div>
+				<p style="margin: 0;">Gunnar Morling is an open-source software engineer in the Java and data streaming space, currently working as a Technologist at Confluent. Previously, he helped to build a realtime stream processing platform based on Apache Flink and led the Debezium project, a distributed platform for change data capture. He is a Java Champion and has founded multiple open source projects such as Hardwood, kcctl, JfrUnit, and MapStruct.</p>
+			</div>
+		</div>
+
+		
+		
+		<div class="post-discussions">
+			<p>Comment below, or join the discussion on
+			<a href="https://hn.algolia.com/?query=morling.dev/notes/performance-regression-testing-for-hardwood/">Hacker News</a>,
+			<a href="https://lobste.rs/search?q=domain:morling.dev+title:%22Performance%20Regression%20Testing%20for%20Hardwood%22&what=stories">Lobsters</a>, and
+			<a href="https://www.reddit.com/search/?q=url:morling.dev/notes/performance-regression-testing-for-hardwood/">Reddit</a>.
+			</p>
+		</div>
+		<div id="disqus_thread"></div>
+
+<script>
+  
+  window.addEventListener('load', function() {
+    
+    setTimeout(function() {
+      const commentsContainer = document.getElementById('disqus_thread');
+      const script = document.createElement('script');
+      script.src = 'https://giscus.app/client.js';
+      script.setAttribute('data-repo', 'gunnarmorling/discussions.morling.dev');
+      script.setAttribute('data-repo-id', 'R_kgDOGXzqNQ');
+      script.setAttribute('data-category', 'Announcements');
+      script.setAttribute('data-category-id', 'DIC_kwDOGXzqNc4B_2Pq');
+      script.setAttribute('data-mapping', 'title');
+      script.setAttribute('data-reactions-enabled', '1');
+      script.setAttribute('data-emit-metadata', '0');
+      script.setAttribute('data-theme', 'light');
+      script.setAttribute('data-lang', 'en');
+      script.setAttribute('crossorigin', 'anonymous');
+      script.async = true;
+      commentsContainer.appendChild(script);
+    }, 100);
+  });
+</script>
+
+<noscript>Please enable JavaScript, or join the <a href="https://github.com/gunnarmorling/discussions.morling.dev/discussions/">discussion on GitHub</a>.</noscript>
+</div>
+	<div class="footer wrapper">
+	<nav class="nav">
+		<div> © 2019 - 2026 Gunnar Morling |  Licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">Creative Commons BY-SA 4.0</a> | <a href="/ai">How I use (and don't use) AI</a></div>
+	</nav>
+</div><script>
+	mediumZoom(document.querySelectorAll('div.imageblock > div.content > img'))
+</script>
+
+</body>
+</html>
