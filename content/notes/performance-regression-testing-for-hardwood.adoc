@@ -19,8 +19,11 @@ endif::[]
 
 Some notes on continuous performance testing,
 based on the https://github.com/hardwood-hq/hardwood-benchmarks[performance regression test suite] for https://hardwood.dev[Hardwood], a JVM library for reading and writing Parquet.
+
 It runs every night at 3:00 am on two dedicated machines: a small Intel N300 box (8 Gracemont E-cores, AVX2) and an AMD Ryzen 9 9950X (16 Zen 5 cores, AVX-512), covering ~45 contenders of representative Parquet workloads.
-Results are published on https://hardwood.dev/hardwood-benchmark-results/[this dashboard].
+The goal is to track performance improvements in Hardwood over time and to identify any potential regressions before they ship.
+
+Results are published on https://hardwood.dev/hardwood-benchmark-results/[this dashboard]; the suite's https://github.com/hardwood-hq/hardwood-benchmarks/blob/main/_designs/REGRESSION_SUITE.md[design document] has all the details.
 
 
 == Machines
@@ -58,7 +61,7 @@ image::hardwood_regression_suite_latest_run.png[Latest run panel of the regressi
 
 * https://hardwood.dev/hardwood-benchmark-results/[The dashboard] allows for a quick visual examination of changes and trends; in addition, https://otava.apache.org/[Apache Otava] is used for automatic change point detection on the wall time, CPU time, allocation metrics: rather than comparing against a fixed baseline, it statistically fits the whole history of each series, with a minimum change per metric (3% wall time, 5% CPU time, 1% allocation); it flags performance regressions and improvements; they are marked with a red or green bar in the charts; for a new regression, the nightly job re-runs the commits before and after the change point side by side and automatically logs an issue in the Hardwood tracker with the results; a regression is either fixed, or accepted with a comment on the issue whose change caused it, which the change point then links to
 
-.A regression caught by the nightly run, with the fix in place the following night; as it only lasted for a single run, Otava doesn't show it as a change point any longer
+.link:/blog/vector-columns-faster-nested-reads-hardwood-1-1-0-cr2/#_performance[Regression in a wide scan], caught by the nightly run, with the fix in place the following night; it only lasted for a single run, so Otava doesn't show it as a change point any longer
 image::hardwood_1_1_0_cr2_wide_scan_regression.png[Nightly results of the wide-schema scan: wall time, CPU time and allocations spike on one night and return to their previous level with the fix]
 
 * If needed, runs for past commits/releases can be scheduled, for instance in order to establish a baseline when adding a new contender, or to get a more precise picture of the changes between two recorded runs. Otava will re-analyze the history in this case and re-compute change points; so if for instance it initially flagged a regression between commits 1 and 10, and a run for commit 5 gets backfilled, the regression would be re-attributed to 5 if it shows up there already
