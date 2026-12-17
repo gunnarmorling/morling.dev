@@ -350,6 +350,24 @@ div.club {
     .header-nav-wrapper {
         grid-area: nav;
     }
+
+    /* Six menu entries don't fit one line on a phone: tighten the spacing and let
+       them wrap inside the viewport instead of pushing the row wider */
+    .header nav.nav > div:first-child {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .header nav.nav ul.flat {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 12px;
+    }
+
+    .header nav.nav ul.flat li {
+        margin-right: 0;
+        margin-top: 6px;
+    }
 }
 
 .tweet-image > .content > a > img {
@@ -518,6 +536,17 @@ ul.posts li .meta,
 
 .openblock:has(.sidebarblock) > .content {
     padding: 0;
+}
+
+/* An aside attached to a list item lines up with the item's first line, not with the
+   block after the item's text */
+li:has(> .openblock .sidebarblock) {
+    position: relative;
+}
+
+li > .openblock:has(.sidebarblock) {
+    position: static;
+    margin: 0;
 }
 
 /* Sidebar annotations - using AsciiDoc's built-in sidebarblock */

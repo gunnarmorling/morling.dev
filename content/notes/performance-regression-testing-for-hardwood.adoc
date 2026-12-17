@@ -1,0 +1,66 @@
+---
+title: "Performance Regression Testing for Hardwood"
+date: 2026-12-17T10:14:20+01:00
+draft: false
+markup: adoc
+tags:
+  - hardwood
+  - performance
+  - benchmarking
+
+---
+:source-highlighter: rouge
+:rouge-style: base16.dark
+:icons: font
+:imagesdir: /images
+ifdef::env-github[]
+:imagesdir: ../../static/images
+endif::[]
+
+Some notes on continuous performance testing,
+based on the https://github.com/hardwood-hq/hardwood-benchmarks[performance regression test suite] for https://hardwood.dev[Hardwood], a JVM library for reading and writing Parquet.
+It runs every night at 3:00 am on two dedicated machines: a small Intel N300 box (8 Gracemont E-cores, AVX2) and an AMD Ryzen 9 9950X (16 Zen 5 cores, AVX-512), covering ~45 contenders of representative Parquet workloads.
+Results are published on https://hardwood.dev/hardwood-benchmark-results/[this dashboard].
+
+
+== Machines
+
+* Using dedicated physical machines is key; cloud VMs may suffer from noisy neighbours competing for resources (e.g. memory bandwidth), workloads may be moved to other (faster, slower) hardware, and vital performance counters aren't available
+* CPU frequency boosting or throttling make wallclock times not reproducible; for benchmarking, pin the CPU to a fixed frequency which it can sustain indefinitely while staying within its thermal and power limits; this means you will get lower absolute numbers from the hardware than what it is capable of, but for benchmarking reproducibility is much more important; Hardwood's benchmarking suite uses https://github.com/gunnarmorling/cloud-boxes/blob/master/ansible/roles/bench_host/files/profiling-setup[this script] for calibration (identifying the limits) and pinning the clock rate
+* To allow usage of a machine also for other purposes when it's not running a benchmark, a https://github.com/gunnarmorling/cloud-boxes/blob/master/ansible/roles/bench_host/files/bench-lease[locking mechanism] (a single `flock`-based lease) ensures that measurements never overlap with anything else: a benchmark run takes the lease exclusively (and pins the clock for its duration), whereas builds take it shared, so multiple builds can run concurrently
+
+== Measuring
+
+* As the JVM does JIT compilation, it needs some time to achieve peak performance with stable results, reflected in a warm-up phase in benchmarking tools like JMH; Hardwood's benchmarking harness identifies and flags _unsettled_ contenders+++<sup>1</sup>+++, i.e. when results keep improving within a run
++
+--
+[.aside]
+****
+[1] A contender is one benchmark method with one set of parameters, e.g. `FixedSizeListScan.columnFast[768]`; each contender gets its own series of results.
+****
+--
+* JIT compilation may produce different assembly in different runs (e.g. with some methods inlined or not), so a benchmark may yield two different plateaus of results; for each benchmark contender, Hardwood's harness runs three forks (JVMs) × three iterations, flagging the contender as _bimodal_ if the forks diverge beyond a certain threshold
+* If you're not careful, a benchmark's own code (a costly aggregation loop, for instance) can be the bottleneck, shadowing any regressions or improvements in the library; as an indication, Hardwood's suite tracks the CPU time of the benchmark's own thread (which includes any library work happening on that thread, e.g. materializing rows); when replacing the benchmark's consumption logic with a near-null consumer causes a major drop in wall time, this is likely the case and more detailed profiling should be done to understand where the bottleneck is
+* For comparative benchmarking, e.g. Hardwood's row reader vs. column reader, or Hardwood vs. parquet-java, a separate _gate step_ ensures that all contenders actually produce the same outcome, and that the data file has the shape the benchmark is meant to measure (e.g. https://github.com/hardwood-hq/hardwood-benchmarks/blob/main/BENCHMARKS.md#1brc-over-parquet--run-1brcsh[for 1BRC], every page must be dictionary-encoded and every contender must print the aggregate the data generator recorded); gates are only re-run after a change to the benchmark code
+
+== Provenance and Comparability
+
+* For each contender, its provenance (Hardwood and benchmark commits, the benchmark's code, parameters and data files, machine and JVM configuration) and run details (per-iteration metrics of every fork including warm-up, the settled/bimodal verdict, a progress log) are captured (https://github.com/hardwood-hq/hardwood-benchmark-results/tree/main/n300/runs/2026-12-14T030211%2B0100-1.1.0-maina8cec26-SNAPSHOT[example])
+* _Epochs_ at the machine and benchmark level make explicit which results can or cannot be directly compared: a change such as a new JDK install starts a new machine epoch; changes to a benchmark (e.g. the data asset under test) are discovered automatically by fingerprinting its inputs (the benchmark code it reaches, its parameters, its data files) and start a new epoch for the affected benchmark:
+
+.FixedSizeListScan.columnFast[768]: a change to the benchmark started a new epoch (blue); results of the superseded epoch (orange) are shown faded
+image::hardwood_regression_suite_epochs.png[Dashboard chart of FixedSizeListScan.columnFast with two epochs,width=508]
+
+== Detecting Changes
+
+.The latest nightly run on the N300: change points found, and the time per run, split into measuring (blue) and gates (grey)
+image::hardwood_regression_suite_latest_run.png[Latest run panel of the regression dashboard,width=623]
+
+* https://hardwood.dev/hardwood-benchmark-results/[The dashboard] allows for a quick visual examination of changes and trends; in addition, https://otava.apache.org/[Apache Otava] is used for automatic change point detection on the wall time, CPU time, allocation metrics: rather than comparing against a fixed baseline, it statistically fits the whole history of each series, with a minimum change per metric (3% wall time, 5% CPU time, 1% allocation); it flags performance regressions and improvements; they are marked with a red or green bar in the charts; for a new regression, the nightly job re-runs the commits before and after the change point side by side and automatically logs an issue in the Hardwood tracker with the results; a regression is either fixed, or accepted with a comment on the issue whose change caused it, which the change point then links to
+
+.A regression caught by the nightly run, with the fix in place the following night; as it only lasted for a single run, Otava doesn't show it as a change point any longer
+image::hardwood_1_1_0_cr2_wide_scan_regression.png[Nightly results of the wide-schema scan: wall time, CPU time and allocations spike on one night and return to their previous level with the fix]
+
+* If needed, runs for past commits/releases can be scheduled, for instance in order to establish a baseline when adding a new contender, or to get a more precise picture of the changes between two recorded runs. Otava will re-analyze the history in this case and re-compute change points; so if for instance it initially flagged a regression between commits 1 and 10, and a run for commit 5 gets backfilled, the regression would be re-attributed to 5 if it shows up there already
+* If the API called by a given benchmark evolves between Hardwood versions, https://github.com/hardwood-hq/hardwood-benchmarks/tree/main/src/compat[_adapters_] are used to run one benchmark contender against the different versions; adapters are trivial delegating wrappers which get inlined by the JIT compiler, thus not skewing the measurement; contenders requiring features not present in an older version are skipped
+* Overall time budget for the suite is 60 min; a _quick_ profile allows for ad-hoc runs of key contenders in less than ten minutes, allowing you to get a first impression of the potential impact of a change while working on it, comparing to the results from the last nightly run
