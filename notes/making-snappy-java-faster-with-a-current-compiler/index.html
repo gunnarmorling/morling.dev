@@ -37,7 +37,7 @@
 	<link rel="preload" href="/fonts/lora-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin><meta property="og:url" content="https://www.morling.dev/notes/making-snappy-java-faster-with-a-current-compiler/">
   <meta property="og:site_name" content="Gunnar Morling">
   <meta property="og:title" content="Making snappy-java 2-3x Faster With a Current Compiler">
-  <meta property="og:description" content="If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current …">
+  <meta property="og:description" content=" If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current …">
   <meta property="og:locale" content="en-us">
   <meta property="og:type" content="notes">
     <meta property="article:section" content="notes">
@@ -46,7 +46,7 @@
 
 <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Making snappy-java 2-3x Faster With a Current Compiler">
-  <meta name="twitter:description" content="If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current …">
+  <meta name="twitter:description" content=" If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current …">
 <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.11.2/css/all.min.css" />
 	<link rel="stylesheet" type="text/css" media="screen" href="/css/normalize.min.efd5060e5dbdbc4655a896b01b99c2b759dc5710f5cfda5ed34c2259de325469.css" />
 	<link rel="stylesheet" type="text/css" media="screen" href="/css/main.min.7e747dab5a47b967474cfdc64085734aa21b459c2bc3519033238d0258bb7dcc.css" />
@@ -174,55 +174,106 @@
 			</div>
 
 			<div class="post-content">
-				<p>If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current compiler.</p>
-<p>Turns out snappy-java&rsquo;s Linux x86-64 library is currently built with an ancient version of GCC (4.8.3, more than ten years old), which lacks many optimizations of current compilers. Moving to GCC 16 makes decompression 1.6x–2.1x faster, compiling with clang 23 even 2.4x–3.2x. As an aside, invoking the native Snappy lib via FFM instead of JNI didn&rsquo;t make any noticeable difference.</p>
+				<div id="toc" class="toc">
+<div id="toctitle">Table of Contents</div>
+<ul class="sectlevel1">
+<li><a href="#_how_this_was_measured">How this was measured</a></li>
+</ul>
+</div>
+<div class="paragraph">
+<p>If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current compiler.</p>
+</div>
+<div class="paragraph">
+<p>Turns out snappy-java’s Linux x86-64 library is currently built with an ancient version of GCC (4.8.3, more than ten years old), which lacks many optimizations of current compilers. Moving to GCC 16 makes decompression 1.6x–2.1x faster, compiling with clang 23 even 2.4x–3.2x. As an aside, invoking the native Snappy lib via FFM instead of JNI didn’t make any noticeable difference.</p>
+</div>
+<div class="paragraph">
 <p>Depending on your specific workload, Snappy decompression can be a significant, if not the primary, consumer of CPU time, so this compiler update can translate into substantial improvements to end-to-end latency.
-As an example, I took the query from <a href="https://til.simonwillison.net/duckdb/remote-parquet">Simon Willison&rsquo;s TIL</a>, which sums the <code>size</code> column over the 56 files of the midjourney-messages dataset, and ran it against a local copy, using <a href="https://hardwood.dev">Hardwood</a> with snappy-java as is, Hardwood calling Snappy built with clang 23 (via an experimental, not yet released switch), and DuckDB:</p>
-<table>
-	<thead>
-			<tr>
-					<th>Four threads</th>
-					<th>wall time</th>
-					<th>CPU time</th>
-			</tr>
-	</thead>
-	<tbody>
-			<tr>
-					<td>Hardwood, snappy-java as shipped</td>
-					<td>135 ms</td>
-					<td>575 ms</td>
-			</tr>
-			<tr>
-					<td>Hardwood, Snappy built with clang 23</td>
-					<td>64 ms</td>
-					<td>290 ms</td>
-			</tr>
-			<tr>
-					<td>DuckDB 2.0.1</td>
-					<td>73 ms</td>
-					<td>350 ms</td>
-			</tr>
-	</tbody>
+As an example, I took the query from <a href="https://til.simonwillison.net/duckdb/remote-parquet">Simon Willison’s TIL</a>, which sums the <code>size</code> column over the 56 files of the midjourney-messages dataset, and ran it against a local copy, using <a href="https://hardwood.dev">Hardwood</a> with snappy-java as is, Hardwood calling Snappy built with clang 23 (via an experimental, not yet released switch), and DuckDB:</p>
+</div>
+<table class="tableblock frame-all grid-all stripes-even centered" style="width: 90%;">
+<colgroup>
+<col style="width: 60%;"/>
+<col style="width: 20%;"/>
+<col style="width: 20%;"/>
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Four threads</th>
+<th class="tableblock halign-left valign-top">Wall time</th>
+<th class="tableblock halign-left valign-top">CPU time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Hardwood, snappy-java as shipped</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">135 ms</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">575 ms</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Hardwood, Snappy built with clang 23</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>64 ms</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>290 ms</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">DuckDB 2.0.1</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">73 ms</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">350 ms</p></td>
+</tr>
+</tbody>
 </table>
-<p>With snappy-java as shipped, decompression accounted for about three quarters of Hardwood&rsquo;s CPU time on this query.
+<div class="paragraph">
+<p>With snappy-java as shipped, decompression accounted for about three quarters of Hardwood’s CPU time on this query.
 At four threads, the clang build halves both wall time and CPU, taking Hardwood from 1.8x slower than DuckDB to faster (with 16 threads the gain is smaller, as other work starts to dominate).
 Queries which do more work per byte gain less: a scan of all columns of the NYC taxi trip data for 2025 got 22% faster at four threads.</p>
-<p>I also had Claude work on a Java-only Snappy decompressor. Depending on the workload, it&rsquo;s 0.9x–1.7x of today&rsquo;s snappy-java. Using the incubating Vector API, i.e. SIMD, moves this to 1.2x–2.0x, but I haven&rsquo;t managed to build a version which beats native Snappy with current GCC for all workloads (best I got: up to 1.19x of GCC 16 on some workloads, but only 0.56x on others), let alone clang (0.46x–0.84x).</p>
-<p>I think it&rsquo;s due to how the JIT compiles such tight loops: Java works with arrays and int indexes instead of pointers, which costs extra instructions on the hot path. But I&rsquo;d love to be proven wrong on this one!</p>
-<p><img src="/images/snappy_java_decompression.png" alt="Bar chart: decompression speed-up over snappy-java 1.1.10.12 as shipped, on five inputs. Rebuilt with GCC 16: 1.6x to 2.1x. Rebuilt with clang 23: 2.4x to 3.2x. Pure Java: 0.9x to 1.7x. Pure Java with the Vector API: 1.2x to 2.0x."></p>
+</div>
+<div class="paragraph">
+<p>I also had Claude work on a Java-only Snappy decompressor. Depending on the workload, it’s 0.9x–1.7x of today’s snappy-java. Using the incubating Vector API, i.e. SIMD, moves this to 1.2x–2.0x, but I haven’t managed to build a version which beats native Snappy with current GCC for all workloads (best I got: up to 1.19x of GCC 16 on some workloads, but only 0.56x on others), let alone clang (0.46x–0.84x).</p>
+</div>
+<div class="paragraph">
+<p>I think it’s due to how the JIT compiles such tight loops: Java works with arrays and int indexes instead of pointers, which costs extra instructions on the hot path. But I’d love to be proven wrong on this one!</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="/images/snappy_java_decompression.png" alt="Bar chart: decompression speed-up over snappy-java 1.1.10.12 as shipped, on five inputs. Rebuilt with GCC 16: 1.6x to 2.1x. Rebuilt with clang 23: 2.4x to 3.2x. Pure Java: 0.9x to 1.7x. Pure Java with the Vector API: 1.2x to 2.0x."/>
+</div>
+</div>
+<div class="paragraph">
 <p>The complete benchmark code and the Java-only Snappy PoC can be found in <a href="https://github.com/gunnarmorling/snappy-java-decompress-bench/">this repo</a>.
 Any improvements and fixes welcome!</p>
-<p>I have also sent a PR which moves snappy-java&rsquo;s x86-64 and aarch64 builds to GCC 10, a first step that already gives 1.25x–1.6x: <a href="https://github.com/xerial/snappy-java/pull/789">xerial/snappy-java#789</a>.</p>
-<h2 id="how-this-was-measured">How this was measured</h2>
+</div>
+<div class="paragraph">
+<p>I have also sent a PR which moves snappy-java’s x86-64 and aarch64 builds to GCC 10, a first step that already gives 1.25x–1.6x: <a href="https://github.com/xerial/snappy-java/pull/789">xerial/snappy-java#789</a>.</p>
+</div>
+<div class="sect1">
+<h2 id="_how_this_was_measured">How this was measured<a class="anchor" href="#_how_this_was_measured"></a></h2>
+<div class="sectionbody">
+<div class="paragraph">
 <p>Benchmarks were run via single-threaded JMH on an AMD Ryzen 9 9950X with the clock pinned at 4.3 GHz, Java 25.</p>
+</div>
+<div class="paragraph">
 <p>Workloads:</p>
+</div>
+<div class="ulist">
 <ul>
-<li><strong>midjourney:</strong> Parquet pages of the INT64 <code>size</code> column of three files of the <a href="https://huggingface.co/datasets/vivym/midjourney-messages">vivym/midjourney-messages</a> dataset on Hugging Face, as published (27 pages, 23.7 MiB uncompressed)</li>
-<li><strong>taxi:</strong> all 3,604 pages of the <a href="https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page">NYC TLC</a> yellow taxi trip file for January 2025, rewritten with Snappy by PyArrow (87.1 MiB uncompressed); short literals and copies in irregular order</li>
-<li><strong>urls, html, geo:</strong> three of Snappy&rsquo;s own <a href="https://github.com/google/snappy/tree/1.1.10/testdata">test files</a> (<code>urls.10K</code>, <code>html</code>, <code>geo.protodata</code>; 0.7, 0.1 and 0.1 MiB), each compressed as a single block</li>
+<li>
+<p><strong>midjourney:</strong> Parquet pages of the INT64 <code>size</code> column of three files of the <a href="https://huggingface.co/datasets/vivym/midjourney-messages">vivym/midjourney-messages</a> dataset on Hugging Face, as published (27 pages, 23.7 MiB uncompressed)</p>
+</li>
+<li>
+<p><strong>taxi:</strong> all 3,604 pages of the <a href="https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page">NYC TLC</a> yellow taxi trip file for January 2025, rewritten with Snappy by PyArrow (87.1 MiB uncompressed); short literals and copies in irregular order</p>
+</li>
+<li>
+<p><strong>urls, html, geo:</strong> three of Snappy’s own <a href="https://github.com/google/snappy/tree/1.1.10/testdata">test files</a> (<code>urls.10K</code>, <code>html</code>, <code>geo.protodata</code>; 0.7, 0.1 and 0.1 MiB), each compressed as a single block</p>
+</li>
 </ul>
-<p>The end-to-end numbers are medians of warm runs of the query against all 56 files, on the same machine, with Hardwood&rsquo;s current main branch.</p>
+</div>
+<div class="paragraph">
+<p>The end-to-end numbers are medians of warm runs of the query against all 56 files, on the same machine, with Hardwood’s current main branch.</p>
+</div>
+<div class="paragraph">
 <p>How the libraries were rebuilt, all contenders, error bars and the raw results are in the <a href="https://github.com/gunnarmorling/snappy-java-decompress-bench/">benchmark repo</a>.</p>
+</div>
+</div>
+</div>
 
 			</div>
 
