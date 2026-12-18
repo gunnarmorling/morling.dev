@@ -37,8 +37,7 @@
 	<link rel="preload" href="/fonts/lora-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin><meta property="og:url" content="https://www.morling.dev/notes/making-snappy-java-faster-with-a-current-compiler/">
   <meta property="og:site_name" content="Gunnar Morling">
   <meta property="og:title" content="Making snappy-java 2-3x Faster With a Current Compiler">
-  <meta property="og:description" content="If you are using snappy-java for decompressing Snappy payloads on the JVM, then you can likely speed things up by 2x or even 3x (and save CPU resources) with a simple fix.
-Turns out the native libs in …">
+  <meta property="og:description" content="If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current …">
   <meta property="og:locale" content="en-us">
   <meta property="og:type" content="notes">
     <meta property="article:section" content="notes">
@@ -47,8 +46,7 @@ Turns out the native libs in …">
 
 <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Making snappy-java 2-3x Faster With a Current Compiler">
-  <meta name="twitter:description" content="If you are using snappy-java for decompressing Snappy payloads on the JVM, then you can likely speed things up by 2x or even 3x (and save CPU resources) with a simple fix.
-Turns out the native libs in …">
+  <meta name="twitter:description" content="If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current …">
 <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.11.2/css/all.min.css" />
 	<link rel="stylesheet" type="text/css" media="screen" href="/css/normalize.min.efd5060e5dbdbc4655a896b01b99c2b759dc5710f5cfda5ed34c2259de325469.css" />
 	<link rel="stylesheet" type="text/css" media="screen" href="/css/main.min.7e747dab5a47b967474cfdc64085734aa21b459c2bc3519033238d0258bb7dcc.css" />
@@ -176,14 +174,14 @@ Turns out the native libs in …">
 			</div>
 
 			<div class="post-content">
-				<p>If you are using snappy-java for decompressing Snappy payloads on the JVM, then you can likely speed things up by 2x or even 3x (and save CPU resources) with a simple fix.</p>
-<p>Turns out the native libs in snappy-java are currently being built with an ancient version of GCC (4.8.3, more than ten years old), which doesn&rsquo;t provide many optimizations of current compilers. Moving to GCC 16 makes decompression 1.6x-2.1x faster, compiling with clang 23 even 2.4x-3.2x (As an aside, invoking the native Snappy lib via FFM instead of JNI didn&rsquo;t make for any noticeable difference).</p>
-<p>For comparison, I also had Claude work on a Java-only Snappy decompressor. Depending on the workload, it&rsquo;s 0.9x-1.7x of today&rsquo;s snappy-java. Using the incubating Vector API, i.e. SIMD, moves this to 1.2x-2.0x, but I haven&rsquo;t managed to build a version which consistently beats native Snappy with current GCC let alone clang for all workloads (best I got: up to 1.19x of GCC 16 on some workloads, but only 0.56x on others).</p>
-<p>I think it&rsquo;s due to limits of the JVM itself which are hard to overcome (it checks array boundaries instead of pointer arithmetics; it reserves some registers, thus making spills more likely, etc.), but I&rsquo;d love to be proven wrong on this one!</p>
+				<p>If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current compiler.</p>
+<p>Turns out snappy-java&rsquo;s Linux x86-64 library is currently built with an ancient version of GCC (4.8.3, more than ten years old), which lacks many optimizations of current compilers. Moving to GCC 16 makes decompression 1.6x–2.1x faster, compiling with clang 23 even 2.4x–3.2x. As an aside, invoking the native Snappy lib via FFM instead of JNI didn&rsquo;t make any noticeable difference.</p>
+<p>For comparison, I also had Claude work on a Java-only Snappy decompressor. Depending on the workload, it&rsquo;s 0.9x–1.7x of today&rsquo;s snappy-java. Using the incubating Vector API, i.e. SIMD, moves this to 1.2x–2.0x, but I haven&rsquo;t managed to build a version which beats native Snappy with current GCC for all workloads (best I got: up to 1.19x of GCC 16 on some workloads, but only 0.56x on others), let alone clang (0.46x–0.84x).</p>
+<p>I think it&rsquo;s due to how the JIT compiles such tight loops: Java works with arrays and int indexes instead of pointers, which costs extra instructions on the hot path. But I&rsquo;d love to be proven wrong on this one!</p>
 <p><img src="/images/snappy_java_decompression.png" alt="Bar chart: decompression speed-up over snappy-java 1.1.10.12 as shipped, on five inputs. Rebuilt with GCC 16: 1.6x to 2.1x. Rebuilt with clang 23: 2.4x to 3.2x. Pure Java: 0.9x to 1.7x. Pure Java with the Vector API: 1.2x to 2.0x."></p>
 <p>The complete benchmark code and the Java-only Snappy PoC can be found in <a href="https://github.com/gunnarmorling/snappy-java-decompress-bench/">this repo</a>.
 Any improvements and fixes welcome!</p>
-<p>I have also sent a PR for moving snappy-java to current GCC for the x86-64 and aarch64 builds: <a href="https://github.com/xerial/snappy-java/pull/789">xerial/snappy-java#789</a>.</p>
+<p>I have also sent a PR which moves snappy-java&rsquo;s x86-64 and aarch64 builds to GCC 10, a first step that already gives 1.25x–1.6x: <a href="https://github.com/xerial/snappy-java/pull/789">xerial/snappy-java#789</a>.</p>
 <h2 id="how-this-was-measured">How this was measured</h2>
 <p>Benchmarks were run via single-threaded JMH on an AMD Ryzen 9 9950X with the clock pinned at 4.3 GHz, Java 25.</p>
 <p>Workloads:</p>
