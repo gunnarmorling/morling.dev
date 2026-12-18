@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+	
+	<script async src="https://www.googletagmanager.com/gtag/js?id=G-DD997656SV"></script>
+	<script>
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		gtag('js', new Date());
+
+		gtag('config', 'G-DD997656SV');
+	</script>
+
+	<meta charset="utf-8" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge"><title>Making snappy-java 2-3x Faster With a Current Compiler - Gunnar Morling</title>
+	<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
+	<link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png" />
+	<link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png" />
+	<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png" />
+	<link rel="shortcut icon" href="/favicon/favicon.ico" />
+
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+
+	
+	<link rel="preload" href="/fonts/raleway-v37-latin-200.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/raleway-v37-latin-300.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/raleway-v37-latin-regular.woff2" as="font" type="font/woff2" crossorigin>
+
+	<link rel="preload" href="/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin>
+
+	<link rel="preload" href="/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin><meta property="og:url" content="https://www.morling.dev/notes/making-snappy-java-faster-with-a-current-compiler/">
+  <meta property="og:site_name" content="Gunnar Morling">
+  <meta property="og:title" content="Making snappy-java 2-3x Faster With a Current Compiler">
+  <meta property="og:description" content="If you are using snappy-java for decompressing Snappy payloads on the JVM, then you can likely speed things up by 2x or even 3x (and save CPU resources) with a simple fix.
+Turns out the native libs in …">
+  <meta property="og:locale" content="en-us">
+  <meta property="og:type" content="notes">
+    <meta property="article:section" content="notes">
+    <meta property="article:published_time" content="2026-12-18T12:15:00&#43;01:00">
+    <meta property="article:modified_time" content="2026-12-18T12:15:00&#43;01:00">
+
+<meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Making snappy-java 2-3x Faster With a Current Compiler">
+  <meta name="twitter:description" content="If you are using snappy-java for decompressing Snappy payloads on the JVM, then you can likely speed things up by 2x or even 3x (and save CPU resources) with a simple fix.
+Turns out the native libs in …">
+<link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.11.2/css/all.min.css" />
+	<link rel="stylesheet" type="text/css" media="screen" href="/css/normalize.min.efd5060e5dbdbc4655a896b01b99c2b759dc5710f5cfda5ed34c2259de325469.css" />
+	<link rel="stylesheet" type="text/css" media="screen" href="/css/main.min.7e747dab5a47b967474cfdc64085734aa21b459c2bc3519033238d0258bb7dcc.css" />
+
+	
+	<link rel="stylesheet" type="text/css" href="/css/base16.dark.min.c40398d5ec04ac387c57141dc29e820fc4012da1cf2af8235004fc9945fa76a8.css" />
+	
+	<link rel="stylesheet" type="text/css" href="/css/morlingdev.min.2bcc8ed041e2e687499ace5c28f10e04a4c1af23923424394ee994280a8d86c0.css" />
+	
+
+	<script src="https://www.morling.dev//js/medium-zoom.min.js"></script>
+
+	<noscript>
+		<style type="text/css">
+			.club { display:none; }
+		</style>
+	</noscript>
+</head>
+
+<body>
+	<div class="container wrapper post">
+		<div class="header">
+	<div class="header-image-container">
+		<img class="header-image" src="/images/gunnar_morling.jpg" alt="Gunnar Morling">
+	</div>
+	<div class="header-title">
+		<h1 class="site-title"><a href="https://www.morling.dev/">Gunnar Morling</a></h1>
+		<div class="site-description"><h2>Random Musings on All Things Software Engineering</h2></div>
+	</div>
+	<div class="header-nav-wrapper">
+		<nav class="row pre-nav">
+			<div class="pull-right">
+				<ul class="flat"><li>
+						<a href="/blog/index.xml" title="RSS FEED">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#rss"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://github.com/gunnarmorling" title="GitHub">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#github"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://bsky.app/profile/gunnarmorling.dev" title="Bluesky">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#cloud"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://twitter.com/gunnarmorling" title="Twitter">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#twitter"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://www.linkedin.com/in/gunnar-morling/" title="LinkedIn">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#linkedin"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://mastodon.online/@gunnarmorling" title="Mastodon">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#message-square"/>
+							</svg>
+						</a>
+					</li></ul>
+			</div>
+		</nav>
+		<nav class="row nav">
+			<div>
+				<ul class="flat">
+					
+					<li>
+						<a href="/blog">Blog</a>
+					</li>
+					
+					<li>
+						<a href="/notes/">Notes</a>
+					</li>
+					
+					<li>
+						<a href="/projects/">Projects</a>
+					</li>
+					
+					<li>
+						<a href="/conferences/">Conferences</a>
+					</li>
+					
+					<li>
+						<a href="/podcasts/">Podcasts</a>
+					</li>
+					
+					<li>
+						<a href="/about/">About</a>
+					</li>
+					
+				</ul>
+			</div>
+		</nav>
+	</div>
+</div>
+
+
+
+		<div id = "main-content">
+			<div class="post-header">
+				<h1 class="title">Making snappy-java 2-3x Faster With a Current Compiler</h1>
+				<div class="post-meta-line">
+					<span class="meta">Posted at Dec 18, 2026</span>
+					
+					<span class="post-tags-inline">
+						
+						<a href="/tags/java">java</a>
+						
+						<a href="/tags/performance">performance</a>
+						
+						<a href="/tags/benchmarking">benchmarking</a>
+						
+					</span>
+					
+				</div>
+			</div>
+
+			<div class="post-content">
+				<p>If you are using snappy-java for decompressing Snappy payloads on the JVM, then you can likely speed things up by 2x or even 3x (and save CPU resources) with a simple fix.</p>
+<p>Turns out the native libs in snappy-java are currently being built with an ancient version of GCC (4.8.3, more than ten years old), which doesn&rsquo;t provide many optimizations of current compilers. Moving to GCC 16 makes decompression 1.6x-2.1x faster, compiling with clang 23 even 2.4x-3.2x (As an aside, invoking the native Snappy lib via FFM instead of JNI didn&rsquo;t make for any noticeable difference).</p>
+<p>For comparison, I also had Claude work on a Java-only Snappy decompressor. Depending on the workload, it&rsquo;s 0.9x-1.7x of today&rsquo;s snappy-java. Using the incubating Vector API, i.e. SIMD, moves this to 1.2x-2.0x, but I haven&rsquo;t managed to build a version which consistently beats native Snappy with current GCC let alone clang for all workloads (best I got: up to 1.19x of GCC 16 on some workloads, but only 0.56x on others).</p>
+<p>I think it&rsquo;s due to limits of the JVM itself which are hard to overcome (it checks array boundaries instead of pointer arithmetics; it reserves some registers, thus making spills more likely, etc.), but I&rsquo;d love to be proven wrong on this one!</p>
+<p><img src="/images/snappy_java_decompression.png" alt="Bar chart: decompression speed-up over snappy-java 1.1.10.12 as shipped, on five inputs. Rebuilt with GCC 16: 1.6x to 2.1x. Rebuilt with clang 23: 2.4x to 3.2x. Pure Java: 0.9x to 1.7x. Pure Java with the Vector API: 1.2x to 2.0x."></p>
+<p>The complete benchmark code and the Java-only Snappy PoC can be found in <a href="https://github.com/gunnarmorling/snappy-java-decompress-bench/">this repo</a>.
+Any improvements and fixes welcome!</p>
+<p>I have also sent a PR for moving snappy-java to current GCC for the x86-64 and aarch64 builds: <a href="https://github.com/xerial/snappy-java/pull/789">xerial/snappy-java#789</a>.</p>
+<h2 id="how-this-was-measured">How this was measured</h2>
+<p>Benchmarks were run via single-threaded JMH on an AMD Ryzen 9 9950X with the clock pinned at 4.3 GHz, Java 25.</p>
+<p>Workloads:</p>
+<ul>
+<li><strong>midjourney:</strong> Parquet pages of the INT64 <code>size</code> column of three files of the <a href="https://huggingface.co/datasets/vivym/midjourney-messages">vivym/midjourney-messages</a> dataset on Hugging Face, as published (27 pages, 23.7 MiB uncompressed)</li>
+<li><strong>taxi:</strong> all 3,604 pages of the <a href="https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page">NYC TLC</a> yellow taxi trip file for January 2025, rewritten with Snappy by PyArrow (87.1 MiB uncompressed); short literals and copies in irregular order</li>
+<li><strong>urls, html, geo:</strong> three of Snappy&rsquo;s own <a href="https://github.com/google/snappy/tree/1.1.10/testdata">test files</a> (<code>urls.10K</code>, <code>html</code>, <code>geo.protodata</code>; 0.7, 0.1 and 0.1 MiB), each compressed as a single block</li>
+</ul>
+<p>How the libraries were rebuilt, all contenders, error bars and the raw results are in the <a href="https://github.com/gunnarmorling/snappy-java-decompress-bench/">benchmark repo</a>.</p>
+
+			</div>
+
+			
+			
+			
+			<div class="related-posts">
+				<h3>Read Next</h3>
+				<ul>
+					
+					<li><a href="/notes/performance-regression-testing-for-hardwood/">Performance Regression Testing for Hardwood</a> <span class="meta">Dec 17, 2026</span></li>
+					
+					<li><a href="/blog/vector-columns-faster-nested-reads-hardwood-1-1-0-cr2/">Vector Columns, Faster Nested Reads: Hardwood 1.1.0.CR2 Is Out</a> <span class="meta">Dec 16, 2026</span></li>
+					
+					<li><a href="/blog/s3-writes-parallel-encoding-alp-hardwood-1-1-0-cr1/">Writing to S3, Parallel Writes, ALP: Hardwood 1.1.0.CR1 Is Out</a> <span class="meta">Nov 24, 2026</span></li>
+					
+				</ul>
+			</div>
+			
+			
+		</div>
+
+		<div class="post-footer">
+			<div style="display: flex; align-items: center; gap: 1rem;">
+				<div class="header-image-container" style="flex-shrink: 0;">
+					<img class="footer-image" src="/images/gunnar_morling.jpg" alt="Gunnar Morling">
+				</div>
+				<p style="margin: 0;">Gunnar Morling is an open-source software engineer in the Java and data streaming space, currently working as a Technologist at Confluent. Previously, he helped to build a realtime stream processing platform based on Apache Flink and led the Debezium project, a distributed platform for change data capture. He is a Java Champion and has founded multiple open source projects such as Hardwood, kcctl, JfrUnit, and MapStruct.</p>
+			</div>
+		</div>
+
+		
+		
+		<div class="post-discussions">
+			<p>Comment below, or join the discussion on
+			<a href="https://hn.algolia.com/?query=morling.dev/notes/making-snappy-java-faster-with-a-current-compiler/">Hacker News</a>,
+			<a href="https://lobste.rs/search?q=domain:morling.dev+title:%22Making%20snappy-java%202-3x%20Faster%20With%20a%20Current%20Compiler%22&what=stories">Lobsters</a>, and
+			<a href="https://www.reddit.com/search/?q=url:morling.dev/notes/making-snappy-java-faster-with-a-current-compiler/">Reddit</a>.
+			</p>
+		</div>
+		<div id="disqus_thread"></div>
+
+<script>
+  
+  window.addEventListener('load', function() {
+    
+    setTimeout(function() {
+      const commentsContainer = document.getElementById('disqus_thread');
+      const script = document.createElement('script');
+      script.src = 'https://giscus.app/client.js';
+      script.setAttribute('data-repo', 'gunnarmorling/discussions.morling.dev');
+      script.setAttribute('data-repo-id', 'R_kgDOGXzqNQ');
+      script.setAttribute('data-category', 'Announcements');
+      script.setAttribute('data-category-id', 'DIC_kwDOGXzqNc4B_2Pq');
+      script.setAttribute('data-mapping', 'title');
+      script.setAttribute('data-reactions-enabled', '1');
+      script.setAttribute('data-emit-metadata', '0');
+      script.setAttribute('data-theme', 'light');
+      script.setAttribute('data-lang', 'en');
+      script.setAttribute('crossorigin', 'anonymous');
+      script.async = true;
+      commentsContainer.appendChild(script);
+    }, 100);
+  });
+</script>
+
+<noscript>Please enable JavaScript, or join the <a href="https://github.com/gunnarmorling/discussions.morling.dev/discussions/">discussion on GitHub</a>.</noscript>
+</div>
+	<div class="footer wrapper">
+	<nav class="nav">
+		<div> © 2019 - 2026 Gunnar Morling |  Licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">Creative Commons BY-SA 4.0</a> | <a href="/ai">How I use (and don't use) AI</a></div>
+	</nav>
+</div><script>
+	mediumZoom(document.querySelectorAll('div.imageblock > div.content > img'))
+</script>
+
+</body>
+</html>
