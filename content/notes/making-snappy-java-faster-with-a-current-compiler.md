@@ -8,20 +8,20 @@ tags:
   - benchmarking
 ---
 
-If you are using snappy-java for decompressing Snappy payloads on the JVM, then you can likely speed things up by 2x or even 3x (and save CPU resources) with a simple fix.
+If you are using snappy-java for decompressing Snappy payloads on the JVM, you can likely speed things up by 2x or even 3x (and save CPU resources) just by building its native library with a current compiler.
 
-Turns out the native libs in snappy-java are currently being built with an ancient version of GCC (4.8.3, more than ten years old), which doesn't provide many optimizations of current compilers. Moving to GCC 16 makes decompression 1.6x-2.1x faster, compiling with clang 23 even 2.4x-3.2x (As an aside, invoking the native Snappy lib via FFM instead of JNI didn't make for any noticeable difference).
+Turns out snappy-java's Linux x86-64 library is currently built with an ancient version of GCC (4.8.3, more than ten years old), which lacks many optimizations of current compilers. Moving to GCC 16 makes decompression 1.6x–2.1x faster, compiling with clang 23 even 2.4x–3.2x. As an aside, invoking the native Snappy lib via FFM instead of JNI didn't make any noticeable difference.
 
-For comparison, I also had Claude work on a Java-only Snappy decompressor. Depending on the workload, it's 0.9x-1.7x of today's snappy-java. Using the incubating Vector API, i.e. SIMD, moves this to 1.2x-2.0x, but I haven't managed to build a version which consistently beats native Snappy with current GCC let alone clang for all workloads (best I got: up to 1.19x of GCC 16 on some workloads, but only 0.56x on others).
+For comparison, I also had Claude work on a Java-only Snappy decompressor. Depending on the workload, it's 0.9x–1.7x of today's snappy-java. Using the incubating Vector API, i.e. SIMD, moves this to 1.2x–2.0x, but I haven't managed to build a version which beats native Snappy with current GCC for all workloads (best I got: up to 1.19x of GCC 16 on some workloads, but only 0.56x on others), let alone clang (0.46x–0.84x).
 
-I think it's due to limits of the JVM itself which are hard to overcome (it checks array boundaries instead of pointer arithmetics; it reserves some registers, thus making spills more likely, etc.), but I'd love to be proven wrong on this one!
+I think it's due to how the JIT compiles such tight loops: Java works with arrays and int indexes instead of pointers, which costs extra instructions on the hot path. But I'd love to be proven wrong on this one!
 
 ![Bar chart: decompression speed-up over snappy-java 1.1.10.12 as shipped, on five inputs. Rebuilt with GCC 16: 1.6x to 2.1x. Rebuilt with clang 23: 2.4x to 3.2x. Pure Java: 0.9x to 1.7x. Pure Java with the Vector API: 1.2x to 2.0x.](/images/snappy_java_decompression.png)
 
 The complete benchmark code and the Java-only Snappy PoC can be found in [this repo](https://github.com/gunnarmorling/snappy-java-decompress-bench/).
 Any improvements and fixes welcome!
 
-I have also sent a PR for moving snappy-java to current GCC for the x86-64 and aarch64 builds: [xerial/snappy-java#789](https://github.com/xerial/snappy-java/pull/789).
+I have also sent a PR which moves snappy-java's x86-64 and aarch64 builds to GCC 10, a first step that already gives 1.25x–1.6x: [xerial/snappy-java#789](https://github.com/xerial/snappy-java/pull/789).
 
 ## How this was measured
 
