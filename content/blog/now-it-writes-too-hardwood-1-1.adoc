@@ -1,0 +1,244 @@
+---
+title: "Now It Writes, Too: Hardwood 1.1 Is Out"
+date: 2026-12-22T17:00:00+01:00
+draft: false
+markup: adoc
+images:
+  - /images/hardwood_1_1_0_final_og.png
+tags:
+  - parquet
+  - open-source
+  - java
+  - performance
+  - hardwood
+
+---
+:source-highlighter: rouge
+:rouge-style: base16.dark
+:icons: font
+:imagesdir: /images
+ifdef::env-github[]
+:imagesdir: ../../static/images
+endif::[]
+
+What started as a Parquet reader has learned to write--today, it's my great pleasure to announce Hardwood 1.1!
+
+https://hardwood.dev/[Hardwood] is a fast, lightweight library for Apache Parquet on the JVM.
+Six months after the first stable release, version 1.1 adds a writer for local files and S3,
+makes reads a lot faster (8.5× for scanning a deeply nested file with the column reader, for instance),
+skips more data when filtering,
+and supports recent format additions such as `FINITE_VECTOR` columns for embeddings and the `ALP` encoding.
+
+The preview release announcements
+(link:/blog/parquet-file-write-support-bloom-filters-improved-performance-hardwood-1-1-0-beta1/[Beta1],
+link:/blog/row-group-control-faster-s3-reads-footer-caching-hardwood-1-1-0-beta2/[Beta2],
+link:/blog/s3-writes-parallel-encoding-alp-hardwood-1-1-0-cr1/[CR1],
+link:/blog/vector-columns-faster-nested-reads-hardwood-1-1-0-cr2/[CR2])
+describe the changes in more detail, so here's just a quick recap of the key features and changes.
+
+<!--more-->
+
+== Writing Parquet Files
+
+Hardwood 1.0 was a pure Parquet file reader; with 1.1, you can use the library for writing Parquet files, too.
+The writer is built in true Hardwood style, of course: fast, multi-threaded, and without any mandatory dependencies (you only add the libraries for the compression codecs you use).
+Like the reader, the writer comes in two flavors:
+the `RowWriter` API takes one record at a time, including nested structs, lists, and maps,
+while the batch-oriented `ColumnWriter` API takes arrays of column values and is meant for performance-sensitive use cases such as compaction.
+
+Here's an example for writing a file with the row writer:
+
+[source,java,linenums=true]
+----
+FileSchema schema = FileSchema.builder("person") // <1>
+    .primitive("id", INT64, REQUIRED)
+    .primitive("name", string(), REQUIRED)
+    .primitive("hired", date(), OPTIONAL)
+    .list("phones", OPTIONAL,
+        e -> e.primitive(string(), REQUIRED))
+    .build();
+
+WriterConfig config = WriterConfig.builder() // <2>
+    .compression(Compression.zstd().level(9)) // <3>
+    .sortingColumns(SortingColumn.ascending("id", NULLS_LAST)) // <4>
+    .bloomFilter("name")
+    .build();
+
+try (ParquetFileWriter writer = ParquetFileWriter.create(
+    OutputFile.of(Path.of("people.parquet")), schema, config)) {
+
+  RowWriter rows = writer.rowWriter();
+  for (Person person : people) {
+    rows.writeRow(row -> row // <5>
+        .setLong("id", person.id())
+        .setString("name", person.name())
+        .setDate("hired", person.hired())
+        .setList("phones", phones -> {
+          for (String phone : person.phones()) {
+            phones.addString(phone);
+          }
+        }));
+  }
+}
+----
+<1> Columns are declared by their physical type or by a logical type, which implies the physical one
+<2> Optional; without it, the writer uses its defaults
+<3> `ZSTD` requires the `zstd-jni` library
+<4> The sort order is verified as rows are written, so `people` must be sorted by `id`
+<5> Append one row per record
+
+The writer cuts row groups and pages for you, and it uses dictionary encoding where it is advantageous; alternatively, you can specify the encoding per column.
+It writes statistics and page indexes, and Bloom filters for the columns you name, so that Hardwood and other readers can skip data when querying the files.
+If you need more control, `endRowGroup()` closes a row group at a boundary of your choice,
+for instance if you want to cut a dataset sorted by timestamp into one row group per month.
+Finally, `tryWriteRow()` lets you skip a record which doesn't fit the schema without failing the entire write.
+
+When a row group is flushed, its column chunks are encoded and compressed in parallel, by default with one thread per available processor.
+Files can also be written directly to S3 and S3-compatible object stores:
+pass `s3.outputFile("s3://my-bucket/people.parquet")` for an `S3Source` instead of a local file.
+Larger files are streamed as a multipart upload while they are being written, and the object becomes visible once the writer is closed.
+
+As of Hardwood 1.1, the `ColumnWriter` API is considered experimental, i.e. we may still make backwards-incompatible changes to it based on user feedback; the `RowWriter` API is stable.
+
+See the documentation to learn more about https://hardwood.dev/latest/how-to/write-row-by-row/[row-oriented] and https://hardwood.dev/latest/how-to/write-column-by-column/[column-oriented] writing, as well as https://hardwood.dev/latest/how-to/write-to-s3/[writing to S3].
+
+== Faster Reads and Smarter Filtering
+
+Since Hardwood 1.0, we've substantially improved read performance for a wide range of workloads.
+First, some numbers, taken from the latest run of our https://hardwood.dev/hardwood-benchmark-results/[nightly benchmark suite] on an AMD Ryzen 9 9950X, using all of its 16 Zen 5 cores (select "All" on that page to see the results for 1.0, too):
+
+[cols="4,1,1s,1",options="header",stripes=even]
+|===
+| Workload | 1.0 | 1.1 | Speed-up
+| Full scan of flat files, column reader | 155 ms | 55 ms | 2.8×
+| Full scan of a deeply nested file, column reader | 4,232 ms | 497 ms | 8.5×
+| Full scan of a file with 10,000 columns, column reader | 243 ms | 103 ms | 2.4×
+| `IN` filter on a dictionary-encoded string column, row reader | 109 ms | 2.2 ms | 50×
+| One column across 12 files on S3 (emulated, 30 ms latency) | 3,203 ms | 182 ms | 18×
+|===
+
+These improvements are the result of work in four areas:
+
+* *Decoder tuning:* we've profiled the decoders down to the generated machine code, tracking what the JIT compiler inlines, which loops it vectorizes, and where it runs out of registers.
+As a result, bit-packed, `DELTA_BINARY_PACKED`, and `BYTE_STREAM_SPLIT` values, as well as pages with nulls, are decoded in bulk rather than value by value,
+and lists which all have the same length, such as embeddings, are read via a link:/blog/fast-path-for-fixed-length-lists-in-parquet/[fast path]
+* *Better I/O:* reads from S3 need fewer requests, as page indexes are fetched in coalesced requests, and small objects with a single one; Bloom filters, which Hardwood now uses as well, are fetched for several row groups at once; multi-file reads open the next files ahead of time
+* *Better query execution:* row groups are skipped for `eq` and `in` predicates if a column's Bloom filter or its dictionary proves that they don't contain the value, and predicates on dictionary-encoded string and binary columns are evaluated once per dictionary entry instead of once per row
+* *A reworked read engine* as the foundation: each read is split into small jobs for fetching and decoding, which are scheduled in the order of the rows they serve.
+I/O runs on virtual threads and decoding on the thread pool of the `HardwoodContext`, so that a slow request doesn't hold up a decoding thread
+
+Besides reduced wall-clock time, many workloads also consume much less CPU time than with 1.0, and allocate less memory.
+For example, the flat scan now takes just a fifth of the CPU time, and allocates 63% less memory.
+As always, your mileage may vary, so you should do your own testing, too.
+
+Massive kudos to Fawzi Essam, Jeronimo López, Mingjie Zhao, Richard Startin, Rion Williams, and everyone else who spent countless hours improving the numbers further, even when I thought there was no juice left to be squeezed.
+
+== Vector Columns and Other Format Additions
+
+The Parquet format itself has also evolved since Hardwood 1.0, and Hardwood 1.1 supports the latest additions, for reading as well as for writing.
+The https://parquet.apache.org/docs/file-format/types/logicaltypes/#finite-vectors[`FINITE_VECTOR` logical type] describes fixed-length lists of finite, non-null elements, such as embeddings:
+
+[source,java,linenums=true]
+----
+FileSchema schema = FileSchema.builder("document")
+    .primitive("id", INT64, REQUIRED)
+    .finiteVector("embedding", REQUIRED, 768, // <1>
+        e -> e.primitive(FLOAT))
+    .build();
+
+// Write
+rows.writeRow(row -> row
+    .setLong("id", doc.id())
+    .setList("embedding", v -> v.addFloats(embedding))); // <2>
+
+// Read
+float[] vector = rowReader.getList("embedding").floats().toArray();
+----
+<1> A vector of 768 floats per row
+<2> Writes the whole vector in one call
+
+To halve the size of your vectors, you can store the elements as `FLOAT16`, with `PrecisionLossPolicy.ROUND` set in the writer configuration; when reading, the values are widened to `float` again, by the row reader as well as by `ColumnReader.getFloats()`.
+Readers which don't know the `FINITE_VECTOR` annotation see a regular list.
+You can learn more in the https://hardwood.dev/latest/how-to/embeddings/[how-to on embeddings].
+Besides the new vector type, Hardwood 1.1 also supports the following new Parquet features:
+
+* link:++https://parquet.apache.org/docs/file-format/data-pages/encodings/#adaptive-lossless-floating-point-alp--10++[Adaptive Lossless Floating-Point (ALP)], an encoding for `FLOAT` and `DOUBLE` columns which is a good fit for decimal-like values such as prices or coordinates; it is still marked as a preview in the Parquet specification, so make sure your consumers can read it
+* The https://parquet.apache.org/docs/file-format/types/logicaltypes/#file[`FILE` logical type], describing a binary object such as an image, stored either inline or externally
+* Nanosecond timestamps with a wider range: https://parquet.apache.org/docs/file-format/types/logicaltypes/#timestamp[`TIMESTAMP` columns] stored as `FIXED_LEN_BYTE_ARRAY(12)` span the years 0001 to 9999, whereas `INT64` nanoseconds only cover the years 1677 to 2262
+
+== Also in This Release
+
+Other new features include:
+
+* Parsed footers can be cached and reused across readers by plugging in a `MetadataSource`, which helps if you open the same files over and over (experimental, see the link:/blog/row-group-control-faster-s3-reads-footer-caching-hardwood-1-1-0-beta2/#_footer_caching_and_reuse[Beta2 announcement])
+* `ColumnReader` exposes the dictionary ids of string and binary columns, so that an aggregation can group by id instead of by value (experimental, see the link:/blog/row-group-control-faster-s3-reads-footer-caching-hardwood-1-1-0-beta2/#_id_based_access_to_dictionary_encoded_columns[Beta2 announcement])
+* `PqMap` looks up keys of every type, including structs and other groups
+* Field ids, as used by Apache Iceberg, Delta Lake, and DuckLake for identifying columns independently of their names, can be read and written
+* Public S3 buckets can be read without credentials
+* CLI: start-up is faster, you can jump to a given row or row group in `hardwood dive` as well as in non-interactive commands like `print` and `convert`, and there's a https://hardwood.dev/latest/getting-started/#use-with-ai-coding-agents[skill for using the CLI] with AI coding agents
+
+We've also fixed a number of bugs: for instance, filters no longer return wrong rows for `NaN` values and unsigned integers, interrupted row readers fail instead of reporting the end of their rows, and columns with a dot in their name can be projected.
+
+To harden reads of malformed files, the reader now rejects sizes and counts which aren't backed by the actual data in the file, instead of allocating memory based on them.
+The parsing of footers and page headers, page decoding, and decompression are fuzzed with https://github.com/CodeIntelligenceTesting/jazzer[Jazzer].
+
+See the https://hardwood.dev/latest/release-notes/[1.1 release notes] for the complete lists of resolved issues.
+
+== Upgrading from Hardwood 1.0
+
+Upgrading from Hardwood 1.0 may require a few code adjustments, but overall the process should be relatively smooth.
+One change to look out for in particular: index-based accessors now follow the order in which `+ColumnProjection.columns(...)+` names the columns, instead of the schema order, so code which accesses projected columns by index may silently read a different column.
+See the https://hardwood.dev/latest/release-notes/#upgrading-from-10[upgrade notes] for the other key changes, and the https://hardwood.dev/api-changes/1.1.0.Final/since-1.0/[API report] for everything that's different in the public API since 1.0.
+
+== Wrapping Up
+
+The Hardwood library JARs are available on https://central.sonatype.com/search?q=hardwood[Maven Central].
+Binaries for the Hardwood CLI can be downloaded from the https://github.com/hardwood-hq/hardwood/releases/tag/v1.1.0.Final[GitHub releases page].
+
+Overall, more than 550 issues have been resolved since Hardwood 1.0, which wouldn't have been possible without the project's amazing community.
+A big thank you to the 35+ contributors to this release:
+https://github.com/ifesdjeen[Alex Petrov],
+https://github.com/Gerrrr[Alex Sorokoumov],
+https://github.com/arouel[André Rouél],
+https://github.com/arnabnandy7[Arnab Nandy],
+https://github.com/nitrogen404[Chandan Dhamande],
+https://github.com/CodyD604[Cody Dudley],
+https://github.com/dhoard[Doug Hoard],
+https://github.com/Eshwar-Tamminidi[Eshwar Chowdary T],
+https://github.com/iifawzi[Fawzi Essam],
+https://github.com/Fhatu12[Fhatuwani Sikhwari],
+https://github.com/alloutflo[Florian Meyer],
+https://github.com/hurshh[Hursh],
+https://github.com/chlgusrbs0[Hyungun],
+https://github.com/jerolba[Jeronimo López],
+https://github.com/chicagobuss[Joshua Buss],
+https://github.com/k-barseghyan[Karen Barseghyan],
+https://github.com/kogupta[Kohinoor Gupta],
+https://github.com/mghildiy[Manish],
+https://github.com/mvanhorn[Matt Van Horn],
+https://github.com/25mattm[Matthew Mullett],
+Mehmet Turac,
+https://github.com/ZhaoMJ[Mingjie Zhao],
+https://github.com/mohamedibrahim54[Mohamed Ibrahim Elsawy],
+https://github.com/fzlzjerry[Morax],
+https://github.com/MovinduJay[Movindu Jayathilake],
+https://github.com/w3lld1[Nikulin Nikita],
+https://github.com/OmarAbdelmawgoud5[Omar Abdelmawgoud],
+https://github.com/ommkd[ommkd],
+https://github.com/perfloop-agent[Perfloop Agent],
+https://github.com/pkq403[pkq403],
+https://github.com/richardstartin[Richard Startin],
+https://github.com/rionmonster[Rion Williams],
+https://github.com/slegarraga[Sebastian Legarraga],
+https://github.com/SemyonSinchenko[Semyon Sinchenko],
+https://github.com/samsameer2804-cloud[Shaik Sameer],
+https://github.com/shril[Shril Kumar],
+and https://github.com/stalep[Ståle Pedersen].
+
+With the 1.1 release out the door, we're planning to take things slow for the rest of the year.
+For https://hardwood.dev/latest/#roadmap[Hardwood 1.2], due some time in the first half of 2027, we are planning to support reading encrypted files (Parquet modular encryption), complete the `VARIANT` support (writing, filter push-down), look into late materialization, and provide an API for efficiently copying and rewriting Parquet files.
+We're also aiming to stabilize the `ColumnReader` API, so your feedback on it is particularly welcome.
+
+In the community, work is under way on https://github.com/hardwood-hq/hardwood/pull/1973[reading into Apache Arrow vectors] by Rok Mihevc, and on https://github.com/hardwood-hq/hardwood/pull/2186[GPU-accelerated decoding] by Michalis Papadimitriou; follow the pull requests if you'd like to see where these are going.
+
+Please give Hardwood 1.1 a try, and let us know how it goes via https://github.com/hardwood-hq/hardwood/issues[GitHub issues] and https://github.com/hardwood-hq/hardwood/discussions[discussions]!
