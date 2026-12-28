@@ -25,8 +25,8 @@ You need to know where the bottlenecks actually are.
 I had Claude create a quick build profiler which shows the build as a Gantt chart.
 Not too surprisingly, the overall time is dominated by test execution, and the build was suffering from poor parallelization: on average, only about half of the 16 CPU cores were busy.
 
-.Before (63s): all the modules depending on core wait for its tests; the black line marks what sets the length of the build
-image::maven_build_tuning_before.png["Gantt chart of the build before the changes, with the number of busy cores at the top. The core module takes 35 of the 63 seconds, most of it for running tests. The modules s3, avro, integration-test, parquet-testing-runner, aws-auth, parquet-java-compat and cli only start after that."]
+.Before (63s): all the modules depending on core wait for its tests; the grey rows show the individual test classes, run by four JVMs; the black line marks what sets the length of the build
+image::maven_build_tuning_before.png["Gantt chart of the build before the changes, with the number of busy cores at the top. The core module takes 35 of the 63 seconds, most of it for running tests; its test classes are shown one by one, spread across four JVMs, plus one for the fuzzing tests. The modules s3, avro, integration-test, parquet-testing-runner, aws-auth, parquet-java-compat and cli only start after that."]
 
 Maven can build multiple modules in parallel,
 but this is rather coarse-grained: if an upstream module has many tests,
@@ -40,8 +40,8 @@ That alone shaved off 13.9s.
 Similarly, moving the fuzzing tests to their own module gained another 3.3s.
 With this, about 13 of the 16 cores are busy for most of the test phase.
 
-.After (37s, with all the changes described here): the other modules start as soon as the core JAR is there, with core's tests running next to them
-image::maven_build_tuning_after.png["Gantt chart of the build after the changes, on the same time scale. The core module is done after 7 seconds; the modules fuzz, s3, avro, integration-test, parquet-testing-runner and core-tests start right away and run in parallel, with core-tests taking 29 seconds."]
+.After (37s, with all the changes described here): the other modules start as soon as the core JAR is there, with core's tests running next to them, on four threads in a single JVM; the test classes in purple have to run on their own
+image::maven_build_tuning_after.png["Gantt chart of the build after the changes, on the same time scale. The core module is done after 7 seconds; the modules fuzz, s3, avro, integration-test, parquet-testing-runner and core-tests start right away and run in parallel, with core-tests taking 29 seconds. Its test classes run on four threads in one JVM, followed by some which run one at a time."]
 
 The other thing to look at was slow tests.
 I had looked into this before, so the wins here were smaller:
