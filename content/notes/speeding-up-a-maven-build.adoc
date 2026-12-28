@@ -3,6 +3,8 @@ title: "Speeding Up a Maven Build"
 date: 2026-12-28T17:53:42+01:00
 draft: false
 markup: adoc
+images:
+  - /images/maven_build_tuning_og.png
 tags:
   - java
   - maven
@@ -51,6 +53,13 @@ Finally, keeping the cache of the impsort plug-in across clean builds brought 2.
 
 Interestingly, running most tests in parallel within a single JVM, rather than spreading them across four, barely made a difference for the build time (-0.3s).
 But it saves almost 150s of CPU time, as the same code isn't JIT-compiled over and over again, which is nice in its own right.
+
+There's some more juice left to squeeze:
+just like the _core_ tests, those of the _error-prone-checks_ and _test-support_ modules sit on the critical path,
+and extracting them would save two seconds or so.
+Also, profiling of _javac_ showed that about 40% of the CPU time for compiling the core tests goes into overload resolution, mostly for the 100+ `assertThat()` methods from AssertJ.
+Putting them behind a facade with only the methods actually used in this codebase would help there,
+but I've decided to leave these changes out for now for the sake of simplicity.
 
 https://github.com/hardwood-hq/hardwood/tree/main/tools/build-timeline[The profiler] is part of the Hardwood repo, in case you'd like to take a look at what's holding up your own build.
 It's made for our build, but it's just a small Maven extension, a JUnit listener, and a Python script for drawing the chart, so it should be a decent starting point for your own experiments.
