@@ -1,0 +1,56 @@
+---
+title: "Speeding Up a Maven Build"
+date: 2026-12-28T17:53:42+01:00
+draft: false
+markup: adoc
+tags:
+  - java
+  - maven
+  - performance
+
+---
+:imagesdir: /images
+ifdef::env-github[]
+:imagesdir: ../../static/images
+endif::[]
+
+I have no patience for slow builds (literally), so I spent some time tuning the Maven build of https://hardwood.dev[Hardwood],
+bringing it down from 63s to 37s on my AMD Ryzen 9 9950X (with the clock pinned at 4.3 GHz for comparing; at full clock speed it's about 32s).
+
+Here's a quick run-down of the https://github.com/hardwood-hq/hardwood/pull/2369[key changes], perhaps it's helpful for others looking to speed up their own builds.
+First, measure.
+You need to know where the bottlenecks actually are.
+I had Claude create a quick build profiler which shows the build as a Gantt chart.
+Not too surprisingly, the overall time is dominated by test execution, and the build was suffering from poor parallelization: on average, only about half of the 16 CPU cores were busy.
+
+.Before (63s): all the modules depending on core wait for its tests; the black line marks what sets the length of the build
+image::maven_build_tuning_before.png["Gantt chart of the build before the changes, with the number of busy cores at the top. The core module takes 35 of the 63 seconds, most of it for running tests. The modules s3, avro, integration-test, parquet-testing-runner, aws-auth, parquet-java-compat and cli only start after that."]
+
+Maven can build multiple modules in parallel,
+but this is rather coarse-grained: if an upstream module has many tests,
+all downstream modules block on that, despite the fact that they only need the module's JAR to kick off their own build.
+Maven 4 is going to improve this with its https://maven.apache.org/whatsnewinmaven4.html#Lifecycle_changed_from_graph_to_tree[concurrent builder], but it https://github.com/apache/maven/issues/14256[didn't work reliably] for this build yet when I tried it with the current release candidate.
+
+So for now, I implemented a poor man's version of the idea:
+a separate module, _core-tests_ (opt-in via `-DsplitCoreTests`), runs the tests of the core module,
+so that downstream modules can start as soon as the core JAR has been built.
+That alone shaved off 13.9s.
+Similarly, moving the fuzzing tests to their own module gained another 3.3s.
+With this, about 13 of the 16 cores are busy for most of the test phase.
+
+.After (37s, with all the changes described here): the other modules start as soon as the core JAR is there, with core's tests running next to them
+image::maven_build_tuning_after.png["Gantt chart of the build after the changes, on the same time scale. The core module is done after 7 seconds; the modules fuzz, s3, avro, integration-test, parquet-testing-runner and core-tests start right away and run in parallel, with core-tests taking 29 seconds."]
+
+The other thing to look at was slow tests.
+I had looked into this before, so the wins here were smaller:
+some tests worked with unnecessarily large data sets (-0.6s),
+others could share one DuckDB database rather than each opening a new one (-1.9s),
+and one test was superfluous to begin with (-2.7s).
+Every second matters, but Hardwood has more than 40,000 tests overall, and running these just takes some time.
+Finally, keeping the cache of the impsort plug-in across clean builds brought 2.2s.
+
+Interestingly, running most tests in parallel within a single JVM, rather than spreading them across four, barely made a difference for the build time (-0.3s).
+But it saves almost 150s of CPU time, as the same code isn't JIT-compiled over and over again, which is nice in its own right.
+
+https://github.com/hardwood-hq/hardwood/tree/main/tools/build-timeline[The profiler] is part of the Hardwood repo, in case you'd like to take a look at what's holding up your own build.
+It's made for our build, but it's just a small Maven extension, a JUnit listener, and a Python script for drawing the chart, so it should be a decent starting point for your own experiments.
