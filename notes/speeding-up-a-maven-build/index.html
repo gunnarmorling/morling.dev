@@ -38,13 +38,15 @@
   <meta property="og:site_name" content="Gunnar Morling">
   <meta property="og:title" content="Speeding Up a Maven Build">
   <meta property="og:description" content=" I have no patience for slow builds (literally), so I spent some time tuning the Maven build of Hardwood, bringing it down from 63s to 37s on my AMD Ryzen 9 9950X (with the clock pinned at 4.3 GHz for …">
+  <meta property="og:image" content="https://www.morling.dev/images/maven_build_tuning_og.png">
   <meta property="og:locale" content="en-us">
   <meta property="og:type" content="notes">
     <meta property="article:section" content="notes">
     <meta property="article:published_time" content="2026-12-28T17:53:42&#43;01:00">
     <meta property="article:modified_time" content="2026-12-28T17:53:42&#43;01:00">
 
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://www.morling.dev/images/maven_build_tuning_og.png">
   <meta name="twitter:title" content="Speeding Up a Maven Build">
   <meta name="twitter:description" content=" I have no patience for slow builds (literally), so I spent some time tuning the Maven build of Hardwood, bringing it down from 63s to 37s on my AMD Ryzen 9 9950X (with the clock pinned at 4.3 GHz for …">
 <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.11.2/css/all.min.css" />
@@ -223,6 +225,14 @@ Finally, keeping the cache of the impsort plug-in across clean builds brought 2.
 <div class="paragraph">
 <p>Interestingly, running most tests in parallel within a single JVM, rather than spreading them across four, barely made a difference for the build time (-0.3s).
 But it saves almost 150s of CPU time, as the same code isn’t JIT-compiled over and over again, which is nice in its own right.</p>
+</div>
+<div class="paragraph">
+<p>There’s some more juice left to squeeze:
+just like the <em>core</em> tests, those of the <em>error-prone-checks</em> and <em>test-support</em> modules sit on the critical path,
+and extracting them would save two seconds or so.
+Also, profiling of <em>javac</em> showed that about 40% of the CPU time for compiling the core tests goes into overload resolution, mostly for the 100+ <code>assertThat()</code> methods from AssertJ.
+Putting them behind a facade with only the methods actually used in this codebase would help there,
+but I’ve decided to leave these changes out for now for the sake of simplicity.</p>
 </div>
 <div class="paragraph">
 <p><a href="https://github.com/hardwood-hq/hardwood/tree/main/tools/build-timeline">The profiler</a> is part of the Hardwood repo, in case you’d like to take a look at what’s holding up your own build.
