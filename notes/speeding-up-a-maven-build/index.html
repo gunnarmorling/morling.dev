@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html>
+<head>
+	
+	<script async src="https://www.googletagmanager.com/gtag/js?id=G-DD997656SV"></script>
+	<script>
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		gtag('js', new Date());
+
+		gtag('config', 'G-DD997656SV');
+	</script>
+
+	<meta charset="utf-8" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge"><title>Speeding Up a Maven Build - Gunnar Morling</title>
+	<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
+	<link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png" />
+	<link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png" />
+	<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png" />
+	<link rel="shortcut icon" href="/favicon/favicon.ico" />
+
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+
+	
+	<link rel="preload" href="/fonts/raleway-v37-latin-200.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/raleway-v37-latin-300.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/raleway-v37-latin-regular.woff2" as="font" type="font/woff2" crossorigin>
+
+	<link rel="preload" href="/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lato-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin>
+
+	<link rel="preload" href="/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="/fonts/lora-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin><meta property="og:url" content="https://www.morling.dev/notes/speeding-up-a-maven-build/">
+  <meta property="og:site_name" content="Gunnar Morling">
+  <meta property="og:title" content="Speeding Up a Maven Build">
+  <meta property="og:description" content=" I have no patience for slow builds (literally), so I spent some time tuning the Maven build of Hardwood, bringing it down from 63s to 37s on my AMD Ryzen 9 9950X (with the clock pinned at 4.3 GHz for …">
+  <meta property="og:locale" content="en-us">
+  <meta property="og:type" content="notes">
+    <meta property="article:section" content="notes">
+    <meta property="article:published_time" content="2026-12-28T17:53:42&#43;01:00">
+    <meta property="article:modified_time" content="2026-12-28T17:53:42&#43;01:00">
+
+<meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Speeding Up a Maven Build">
+  <meta name="twitter:description" content=" I have no patience for slow builds (literally), so I spent some time tuning the Maven build of Hardwood, bringing it down from 63s to 37s on my AMD Ryzen 9 9950X (with the clock pinned at 4.3 GHz for …">
+<link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.11.2/css/all.min.css" />
+	<link rel="stylesheet" type="text/css" media="screen" href="/css/normalize.min.efd5060e5dbdbc4655a896b01b99c2b759dc5710f5cfda5ed34c2259de325469.css" />
+	<link rel="stylesheet" type="text/css" media="screen" href="/css/main.min.7e747dab5a47b967474cfdc64085734aa21b459c2bc3519033238d0258bb7dcc.css" />
+
+	
+	<link rel="stylesheet" type="text/css" href="/css/base16.dark.min.c40398d5ec04ac387c57141dc29e820fc4012da1cf2af8235004fc9945fa76a8.css" />
+	
+	<link rel="stylesheet" type="text/css" href="/css/morlingdev.min.2bcc8ed041e2e687499ace5c28f10e04a4c1af23923424394ee994280a8d86c0.css" />
+	
+
+	<script src="https://www.morling.dev//js/medium-zoom.min.js"></script>
+
+	<noscript>
+		<style type="text/css">
+			.club { display:none; }
+		</style>
+	</noscript>
+</head>
+
+<body>
+	<div class="container wrapper post">
+		<div class="header">
+	<div class="header-image-container">
+		<img class="header-image" src="/images/gunnar_morling.jpg" alt="Gunnar Morling">
+	</div>
+	<div class="header-title">
+		<h1 class="site-title"><a href="https://www.morling.dev/">Gunnar Morling</a></h1>
+		<div class="site-description"><h2>Random Musings on All Things Software Engineering</h2></div>
+	</div>
+	<div class="header-nav-wrapper">
+		<nav class="row pre-nav">
+			<div class="pull-right">
+				<ul class="flat"><li>
+						<a href="/blog/index.xml" title="RSS FEED">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#rss"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://github.com/gunnarmorling" title="GitHub">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#github"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://bsky.app/profile/gunnarmorling.dev" title="Bluesky">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#cloud"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://twitter.com/gunnarmorling" title="Twitter">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#twitter"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://www.linkedin.com/in/gunnar-morling/" title="LinkedIn">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#linkedin"/>
+							</svg>
+						</a>
+					</li><li>
+						<a href="https://mastodon.online/@gunnarmorling" title="Mastodon">
+							<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<use xlink:href="/svg/feather-sprite.svg#message-square"/>
+							</svg>
+						</a>
+					</li></ul>
+			</div>
+		</nav>
+		<nav class="row nav">
+			<div>
+				<ul class="flat">
+					
+					<li>
+						<a href="/blog">Blog</a>
+					</li>
+					
+					<li>
+						<a href="/notes/">Notes</a>
+					</li>
+					
+					<li>
+						<a href="/projects/">Projects</a>
+					</li>
+					
+					<li>
+						<a href="/conferences/">Conferences</a>
+					</li>
+					
+					<li>
+						<a href="/podcasts/">Podcasts</a>
+					</li>
+					
+					<li>
+						<a href="/about/">About</a>
+					</li>
+					
+				</ul>
+			</div>
+		</nav>
+	</div>
+</div>
+
+
+
+		<div id = "main-content">
+			<div class="post-header">
+				<h1 class="title">Speeding Up a Maven Build</h1>
+				<div class="post-meta-line">
+					<span class="meta">Posted at Dec 28, 2026</span>
+					
+					<span class="post-tags-inline">
+						
+						<a href="/tags/java">java</a>
+						
+						<a href="/tags/maven">maven</a>
+						
+						<a href="/tags/performance">performance</a>
+						
+					</span>
+					
+				</div>
+			</div>
+
+			<div class="post-content">
+				<div class="paragraph">
+<p>I have no patience for slow builds (literally), so I spent some time tuning the Maven build of <a href="https://hardwood.dev">Hardwood</a>,
+bringing it down from 63s to 37s on my AMD Ryzen 9 9950X (with the clock pinned at 4.3 GHz for comparing; at full clock speed it’s about 32s).</p>
+</div>
+<div class="paragraph">
+<p>Here’s a quick run-down of the <a href="https://github.com/hardwood-hq/hardwood/pull/2369">key changes</a>, perhaps it’s helpful for others looking to speed up their own builds.
+First, measure.
+You need to know where the bottlenecks actually are.
+I had Claude create a quick build profiler which shows the build as a Gantt chart.
+Not too surprisingly, the overall time is dominated by test execution, and the build was suffering from poor parallelization: on average, only about half of the 16 CPU cores were busy.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="/images/maven_build_tuning_before.png" alt="Gantt chart of the build before the changes, with the number of busy cores at the top. The core module takes 35 of the 63 seconds, most of it for running tests. The modules s3, avro, integration-test, parquet-testing-runner, aws-auth, parquet-java-compat and cli only start after that."/>
+</div>
+<div class="title">Figure 1. Before (63s): all the modules depending on core wait for its tests; the black line marks what sets the length of the build</div>
+</div>
+<div class="paragraph">
+<p>Maven can build multiple modules in parallel,
+but this is rather coarse-grained: if an upstream module has many tests,
+all downstream modules block on that, despite the fact that they only need the module’s JAR to kick off their own build.
+Maven 4 is going to improve this with its <a href="https://maven.apache.org/whatsnewinmaven4.html#Lifecycle_changed_from_graph_to_tree">concurrent builder</a>, but it <a href="https://github.com/apache/maven/issues/14256">didn’t work reliably</a> for this build yet when I tried it with the current release candidate.</p>
+</div>
+<div class="paragraph">
+<p>So for now, I implemented a poor man’s version of the idea:
+a separate module, <em>core-tests</em> (opt-in via <code>-DsplitCoreTests</code>), runs the tests of the core module,
+so that downstream modules can start as soon as the core JAR has been built.
+That alone shaved off 13.9s.
+Similarly, moving the fuzzing tests to their own module gained another 3.3s.
+With this, about 13 of the 16 cores are busy for most of the test phase.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="/images/maven_build_tuning_after.png" alt="Gantt chart of the build after the changes, on the same time scale. The core module is done after 7 seconds; the modules fuzz, s3, avro, integration-test, parquet-testing-runner and core-tests start right away and run in parallel, with core-tests taking 29 seconds."/>
+</div>
+<div class="title">Figure 2. After (37s, with all the changes described here): the other modules start as soon as the core JAR is there, with core’s tests running next to them</div>
+</div>
+<div class="paragraph">
+<p>The other thing to look at was slow tests.
+I had looked into this before, so the wins here were smaller:
+some tests worked with unnecessarily large data sets (-0.6s),
+others could share one DuckDB database rather than each opening a new one (-1.9s),
+and one test was superfluous to begin with (-2.7s).
+Every second matters, but Hardwood has more than 40,000 tests overall, and running these just takes some time.
+Finally, keeping the cache of the impsort plug-in across clean builds brought 2.2s.</p>
+</div>
+<div class="paragraph">
+<p>Interestingly, running most tests in parallel within a single JVM, rather than spreading them across four, barely made a difference for the build time (-0.3s).
+But it saves almost 150s of CPU time, as the same code isn’t JIT-compiled over and over again, which is nice in its own right.</p>
+</div>
+<div class="paragraph">
+<p><a href="https://github.com/hardwood-hq/hardwood/tree/main/tools/build-timeline">The profiler</a> is part of the Hardwood repo, in case you’d like to take a look at what’s holding up your own build.
+It’s made for our build, but it’s just a small Maven extension, a JUnit listener, and a Python script for drawing the chart, so it should be a decent starting point for your own experiments.</p>
+</div>
+
+			</div>
+
+			
+			
+			
+			<div class="related-posts">
+				<h3>Read Next</h3>
+				<ul>
+					
+					<li><a href="/blog/building-class-data-sharing-archives-with-apache-maven/">Building Class Data Sharing Archives with Apache Maven</a> <span class="meta">Jun 11, 2020</span></li>
+					
+					<li><a href="/blog/now-it-writes-too-hardwood-1-1/">Now It Writes, Too: Hardwood 1.1 Is Out</a> <span class="meta">Dec 22, 2026</span></li>
+					
+					<li><a href="/notes/making-snappy-java-faster-with-a-current-compiler/">Making snappy-java 2-3x Faster With a Current Compiler</a> <span class="meta">Dec 18, 2026</span></li>
+					
+				</ul>
+			</div>
+			
+			
+		</div>
+
+		<div class="post-footer">
+			<div style="display: flex; align-items: center; gap: 1rem;">
+				<div class="header-image-container" style="flex-shrink: 0;">
+					<img class="footer-image" src="/images/gunnar_morling.jpg" alt="Gunnar Morling">
+				</div>
+				<p style="margin: 0;">Gunnar Morling is an open-source software engineer in the Java and data streaming space, currently working as a Technologist at Confluent. Previously, he helped to build a realtime stream processing platform based on Apache Flink and led the Debezium project, a distributed platform for change data capture. He is a Java Champion and has founded multiple open source projects such as Hardwood, kcctl, JfrUnit, and MapStruct.</p>
+			</div>
+		</div>
+
+		
+		
+		<div class="post-discussions">
+			<p>Comment below, or join the discussion on
+			<a href="https://hn.algolia.com/?query=morling.dev/notes/speeding-up-a-maven-build/">Hacker News</a>,
+			<a href="https://lobste.rs/search?q=domain:morling.dev+title:%22Speeding%20Up%20a%20Maven%20Build%22&what=stories">Lobsters</a>, and
+			<a href="https://www.reddit.com/search/?q=url:morling.dev/notes/speeding-up-a-maven-build/">Reddit</a>.
+			</p>
+		</div>
+		<div id="disqus_thread"></div>
+
+<script>
+  
+  window.addEventListener('load', function() {
+    
+    setTimeout(function() {
+      const commentsContainer = document.getElementById('disqus_thread');
+      const script = document.createElement('script');
+      script.src = 'https://giscus.app/client.js';
+      script.setAttribute('data-repo', 'gunnarmorling/discussions.morling.dev');
+      script.setAttribute('data-repo-id', 'R_kgDOGXzqNQ');
+      script.setAttribute('data-category', 'Announcements');
+      script.setAttribute('data-category-id', 'DIC_kwDOGXzqNc4B_2Pq');
+      script.setAttribute('data-mapping', 'title');
+      script.setAttribute('data-reactions-enabled', '1');
+      script.setAttribute('data-emit-metadata', '0');
+      script.setAttribute('data-theme', 'light');
+      script.setAttribute('data-lang', 'en');
+      script.setAttribute('crossorigin', 'anonymous');
+      script.async = true;
+      commentsContainer.appendChild(script);
+    }, 100);
+  });
+</script>
+
+<noscript>Please enable JavaScript, or join the <a href="https://github.com/gunnarmorling/discussions.morling.dev/discussions/">discussion on GitHub</a>.</noscript>
+</div>
+	<div class="footer wrapper">
+	<nav class="nav">
+		<div> © 2019 - 2026 Gunnar Morling |  Licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">Creative Commons BY-SA 4.0</a> | <a href="/ai">How I use (and don't use) AI</a></div>
+	</nav>
+</div><script>
+	mediumZoom(document.querySelectorAll('div.imageblock > div.content > img'))
+</script>
+
+</body>
+</html>
