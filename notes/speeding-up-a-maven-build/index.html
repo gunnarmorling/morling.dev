@@ -189,9 +189,9 @@ Not too surprisingly, the overall time is dominated by test execution, and the b
 </div>
 <div class="imageblock">
 <div class="content">
-<img src="/images/maven_build_tuning_before.png" alt="Gantt chart of the build before the changes, with the number of busy cores at the top. The core module takes 35 of the 63 seconds, most of it for running tests. The modules s3, avro, integration-test, parquet-testing-runner, aws-auth, parquet-java-compat and cli only start after that."/>
+<img src="/images/maven_build_tuning_before.png" alt="Gantt chart of the build before the changes, with the number of busy cores at the top. The core module takes 35 of the 63 seconds, most of it for running tests; its test classes are shown one by one, spread across four JVMs, plus one for the fuzzing tests. The modules s3, avro, integration-test, parquet-testing-runner, aws-auth, parquet-java-compat and cli only start after that."/>
 </div>
-<div class="title">Figure 1. Before (63s): all the modules depending on core wait for its tests; the black line marks what sets the length of the build</div>
+<div class="title">Figure 1. Before (63s): all the modules depending on core wait for its tests; the grey rows show the individual test classes, run by four JVMs; the black line marks what sets the length of the build</div>
 </div>
 <div class="paragraph">
 <p>Maven can build multiple modules in parallel,
@@ -209,9 +209,9 @@ With this, about 13 of the 16 cores are busy for most of the test phase.</p>
 </div>
 <div class="imageblock">
 <div class="content">
-<img src="/images/maven_build_tuning_after.png" alt="Gantt chart of the build after the changes, on the same time scale. The core module is done after 7 seconds; the modules fuzz, s3, avro, integration-test, parquet-testing-runner and core-tests start right away and run in parallel, with core-tests taking 29 seconds."/>
+<img src="/images/maven_build_tuning_after.png" alt="Gantt chart of the build after the changes, on the same time scale. The core module is done after 7 seconds; the modules fuzz, s3, avro, integration-test, parquet-testing-runner and core-tests start right away and run in parallel, with core-tests taking 29 seconds. Its test classes run on four threads in one JVM, followed by some which run one at a time."/>
 </div>
-<div class="title">Figure 2. After (37s, with all the changes described here): the other modules start as soon as the core JAR is there, with core’s tests running next to them</div>
+<div class="title">Figure 2. After (37s, with all the changes described here): the other modules start as soon as the core JAR is there, with core’s tests running next to them, on four threads in a single JVM; the test classes in purple have to run on their own</div>
 </div>
 <div class="paragraph">
 <p>The other thing to look at was slow tests.
